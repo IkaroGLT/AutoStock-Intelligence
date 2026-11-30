@@ -81,6 +81,21 @@ def obter_quantidade_movimentacoes(db_path):
     finally:
         con.close()
 
+def obter_evento_webhook(db_path, evento_id, origem="sistema-teste"):
+    con = connect(db_path)
+
+    try:
+        return con.execute(
+            """
+            SELECT status, mensagem_erro
+            FROM eventos_webhook
+            WHERE origem = ? AND evento_id = ?
+            """,
+            (origem, evento_id),
+        ).fetchone()
+    finally:
+        con.close()
+
 
 def headers():
     return {"X-Webhook-Token": TOKEN}
@@ -255,3 +270,147 @@ def test_webhook_rejeita_evento_sem_campos_obrigatorios(webhook_client):
     )
 
     assert response.status_code == 422
+
+
+
+def test_webhook_reprocessa_evento_com_erro_com_sucesso(
+    webhook_client, tmp_path
+):
+    db_path = tmp_path / "webhook_test.db"
+
+    # Primeiro processamento falha porque o produto não existe.
+    inicial = webhook_client.post(
+        "/webhooks/events",
+        headers=headers(),
+        json=evento(
+            evento_id="evento-reprocessar-sucesso",
+            sku="SKU-WEBHOOK",
+        ),
+    )
+
+    assert inicial.status_code == 201
+    assert inicial.json()["status"] == "ERRO"
+
+    # Corrige a causa da falha criando o produto.
+    criar_produto(db_path, quantidade=10)
+
+    response = webhook_client.post(
+        "/webhooks/events/sistema-teste/"
+        "evento-reprocessar-sucesso/reprocess",
+        headers=headers(),
+    )
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "PROCESSADO"
+    assert response.json()["mensagem_erro"] is None
+    assert obter_saldo(db_path) == 15
+    assert obter_quantidade_movimentacoes(db_path) == 1
+
+
+def test_webhook_nao_reprocessa_evento_ja_processado(
+    webhook_client, tmp_path
+):
+    db_path = tmp_path / "webhook_test.db"
+    criar_produto(db_path, quantidade=10)
+
+    inicial = webhook_client.post(
+        "/webhooks/events",
+        headers=headers(),
+        json=evento(evento_id="evento-ja-processado"),
+    )
+
+    assert inicial.status_code == 201
+    assert inicial.json()["status"] == "PROCESSADO"
+
+    response = webhook_client.post(
+        "/webhooks/events/sistema-teste/"
+        "evento-ja-processado/reprocess",
+        headers=headers(),
+    )
+
+    assert response.status_code == 409
+    assert obter_saldo(db_path) == 15
+    assert obter_quantidade_movimentacoes(db_path) == 1
+
+
+def test_webhook_reprocessamento_evento_inexistente_retorna_404(
+    webhook_client
+):
+    response = webhook_client.post(
+        "/webhooks/events/sistema-teste/"
+        "evento-inexistente/reprocess",
+        headers=headers(),
+    )
+
+    assert response.status_code == 404
+
+
+def test_webhook_reprocessamento_com_falha_mantem_status_erro(
+    webhook_client, tmp_path
+):
+    db_path = tmp_path / "webhook_test.db"
+
+    inicial = webhook_client.post(
+        "/webhooks/events",
+        headers=headers(),
+        json=evento(
+            evento_id="evento-reprocessar-falha",
+            sku="SKU-NAO-EXISTE",
+        ),
+    )
+
+    assert inicial.status_code == 201
+    assert inicial.json()["status"] == "ERRO"
+
+    response = webhook_client.post(
+        "/webhooks/events/sistema-teste/"
+        "evento-reprocessar-falha/reprocess",
+        headers=headers(),
+    )
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "ERRO"
+    assert response.json()["mensagem_erro"] is not None
+
+    registro = obter_evento_webhook(
+        db_path,
+        "evento-reprocessar-falha",
+    )
+
+    assert registro is not None
+    assert registro["status"] == "ERRO"
+    assert registro["mensagem_erro"] is not None
+    assert obter_quantidade_movimentacoes(db_path) == 0
+
+
+def test_webhook_rejeita_mesmo_id_com_payload_diferente(
+    webhook_client, tmp_path
+):
+    db_path = tmp_path / "webhook_test.db"
+    criar_produto(db_path, quantidade=10)
+
+    inicial = webhook_client.post(
+        "/webhooks/events",
+        headers=headers(),
+        json=evento(
+            evento_id="evento-payload-diferente",
+            quantidade=5,
+        ),
+    )
+
+    assert inicial.status_code == 201
+    assert inicial.json()["status"] == "PROCESSADO"
+
+    response = webhook_client.post(
+        "/webhooks/events",
+        headers=headers(),
+        json=evento(
+            evento_id="evento-payload-diferente",
+            quantidade=8,
+        ),
+    )
+
+    assert response.status_code == 409
+    assert obter_saldo(db_path) == 15
+    assert obter_quantidade_movimentacoes(db_path) == 1
+

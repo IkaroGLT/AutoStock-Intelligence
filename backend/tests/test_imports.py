@@ -258,18 +258,33 @@ def test_produto_novo_inativo_com_quantidade_reverte_tudo(ambiente):
 
     assert response.status_code == 422
 
-    con = connect(ambiente["db_path"])
+    con = connect(str(ambiente["db_path"]))
+
     try:
-        quantidade = con.execute(
-            "SELECT COUNT(*) FROM produtos"
-        ).fetchone()[0]
+        produtos = con.execute(
+            """
+            SELECT COUNT(*) AS total
+            FROM produtos
+            WHERE sku IN (?, ?)
+            """,
+            ("SKU-VALIDO", "SKU-INATIVO"),
+        ).fetchone()["total"]
 
-        sincronizacoes = con.execute(
-            "SELECT COUNT(*) FROM sincronizacoes"
-        ).fetchone()[0]
+        registro = con.execute(
+            """
+            SELECT status, total_erros, detalhes_erro
+            FROM sincronizacoes
+            ORDER BY id DESC
+            LIMIT 1
+            """
+        ).fetchone()
 
-        assert quantidade == 0
-        assert sincronizacoes == 0
+        assert produtos == 0
+        assert registro is not None
+        assert registro["status"] == "ERRO"
+        assert registro["total_erros"] == 1
+        assert "produto novo inativo" in registro["detalhes_erro"].lower()
+
     finally:
         con.close()
 

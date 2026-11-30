@@ -237,72 +237,134 @@ def normalizar_linhas(linhas):
     return normalizadas
 
 
+
 def importar_produtos(nome_arquivo, conteudo):
-    if len(conteudo) > LIMITE_ARQUIVO:
-        raise ErroImportacao("Arquivo maior que 5 MB.")
-
-    linhas = ler_arquivo(nome_arquivo, conteudo)
-    produtos = normalizar_linhas(linhas)
-
     extensao = (nome_arquivo or "").lower()
 
     if extensao.endswith(".xlsx"):
         tipo = "EXCEL"
-    else:
+    elif extensao.endswith(".csv"):
         tipo = "CSV"
+    else:
+        raise ErroImportacao("Formato aceito: CSV ou XLSX.")
 
     con = connect()
+    sincronizacao_id = None
+    total_lidos = 0
 
     try:
-        con.execute("BEGIN IMMEDIATE")
+            # Registra a tentativa antes de iniciar a operação.
+            con.execute("BEGIN IMMEDIATE")
 
-        sincronizacao = con.execute(
-            """
-            INSERT INTO sincronizacoes (
-                tipo,
-                arquivo_nome,
-                status,
-                total_lidos
-            )
-            VALUES (?, ?, 'EM_ANDAMENTO', ?)
-            """,
-            (tipo, nome_arquivo, len(produtos)),
-        )
-
-        sincronizacao_id = sincronizacao.lastrowid
-
-        criados = 0
-        atualizados = 0
-
-        for produto in produtos:
-            existente = con.execute(
+            sincronizacao = con.execute(
                 """
-                SELECT id
-                FROM produtos
-                WHERE sku = ?
+                INSERT INTO sincronizacoes (
+                    tipo,
+                    arquivo_nome,
+                    status,
+                    total_lidos
+                )
+                VALUES (?, ?, 'EM_ANDAMENTO', 0)
                 """,
-                (produto["sku"],),
-            ).fetchone()
+                (tipo, nome_arquivo),
+            )
 
-            if existente:
-                produto_id = existente["id"]
+            sincronizacao_id = sincronizacao.lastrowid
+            con.commit()
 
-                con.execute(
+            if len(conteudo) > LIMITE_ARQUIVO:
+                raise ErroImportacao("Arquivo maior que 5 MB.")
+
+            linhas = ler_arquivo(nome_arquivo, conteudo)
+            total_lidos = len(linhas)
+            produtos = normalizar_linhas(linhas)
+
+            # Inicia a transação das alterações operacionais.
+            con.execute("BEGIN IMMEDIATE")
+
+            criados = 0
+            atualizados = 0
+
+            for produto in produtos:
+                existente = con.execute(
                     """
-                    UPDATE produtos
-                    SET ean = ?,
-                        nome = ?,
-                        categoria = ?,
-                        descricao = ?,
-                        preco_custo_centavos = ?,
-                        preco_venda_centavos = ?,
-                        ativo = ?,
-                        atualizado_em = strftime(
-                            '%Y-%m-%dT%H:%M:%fZ', 'now'
+                    SELECT id
+                    FROM produtos
+                    WHERE sku = ?
+                    """,
+                    (produto["sku"],),
+                ).fetchone()
+
+                if existente:
+                    produto_id = existente["id"]
+
+                    con.execute(
+                        """
+                        UPDATE produtos
+                        SET ean = ?,
+                            nome = ?,
+                            categoria = ?,
+                            descricao = ?,
+                            preco_custo_centavos = ?,
+                            preco_venda_centavos = ?,
+                            ativo = ?,
+                            atualizado_em = strftime(
+                                '%Y-%m-%dT%H:%M:%fZ', 'now'
+                            )
+                        WHERE id = ?
+                        """,
+                        (
+                            produto["ean"],
+                            produto["nome"],
+                            produto["categoria"],
+                            produto["descricao"],
+                            produto["preco_custo"],
+                            produto["preco_venda"],
+                            produto["ativo"],
+                            produto_id,
+                        ),
+                    )
+
+                    atualizado = con.execute(
+                        """
+                        UPDATE estoque
+                        SET estoque_minimo = ?
+                        WHERE produto_id = ?
+                        """,
+                        (produto["estoque_minimo"], produto_id),
+                    )
+
+                    if atualizado.rowcount != 1:
+                        raise sqlite3.IntegrityError(
+                            f"Produto {produto['sku']} não possui "
+                            "registro de estoque válido."
                         )
-                    WHERE id = ?
+
+                    atualizados += 1
+                    continue
+
+                if produto["ativo"] == 0 and produto["quantidade"] > 0:
+                    raise ErroImportacao(
+                        f"SKU {produto['sku']}: produto novo inativo "
+                        "não pode receber quantidade inicial."
+                    )
+
+                cursor = con.execute(
+                    """
+                    INSERT INTO produtos (
+                        sku,
+                        ean,
+                        nome,
+                        categoria,
+                        descricao,
+                        preco_custo_centavos,
+                        preco_venda_centavos,
+                        ativo
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
+                        produto["sku"],
                         produto["ean"],
                         produto["nome"],
                         produto["categoria"],
@@ -310,117 +372,97 @@ def importar_produtos(nome_arquivo, conteudo):
                         produto["preco_custo"],
                         produto["preco_venda"],
                         produto["ativo"],
-                        produto_id,
                     ),
                 )
 
-                atualizado = con.execute(
+                produto_id = cursor.lastrowid
+
+                con.execute(
                     """
-                    UPDATE estoque
-                    SET estoque_minimo = ?
-                    WHERE produto_id = ?
+                    INSERT INTO estoque (
+                        produto_id,
+                        quantidade_atual,
+                        estoque_minimo
+                    )
+                    VALUES (?, 0, ?)
                     """,
-                    (produto["estoque_minimo"], produto_id),
+                    (produto_id, produto["estoque_minimo"]),
                 )
 
-                if atualizado.rowcount != 1:
-                    raise sqlite3.IntegrityError(
-                        f"Produto {produto['sku']} não possui registro de estoque válido."
+                if produto["quantidade"] > 0:
+                    registrar_movimentacao_em_transacao(
+                        con,
+                        produto_id=produto_id,
+                        tipo="ENTRADA",
+                        quantidade=produto["quantidade"],
+                        motivo="Estoque inicial via importação",
+                        origem="importacao",
+                        referencia_externa=(
+                            f"{sincronizacao_id}:{produto['sku']}"
+                        ),
                     )
 
-                atualizados += 1
-                continue
-
-            if produto["ativo"] == 0 and produto["quantidade"] > 0:
-                raise ErroImportacao(
-                    f"SKU {produto['sku']}: produto novo inativo "
-                    "não pode receber quantidade inicial."
-                )
-
-            cursor = con.execute(
-                """
-                INSERT INTO produtos (
-                    sku,
-                    ean,
-                    nome,
-                    categoria,
-                    descricao,
-                    preco_custo_centavos,
-                    preco_venda_centavos,
-                    ativo
-                )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    produto["sku"],
-                    produto["ean"],
-                    produto["nome"],
-                    produto["categoria"],
-                    produto["descricao"],
-                    produto["preco_custo"],
-                    produto["preco_venda"],
-                    produto["ativo"],
-                ),
-            )
-
-            produto_id = cursor.lastrowid
+                criados += 1
 
             con.execute(
                 """
-                INSERT INTO estoque (
-                    produto_id,
-                    quantidade_atual,
-                    estoque_minimo
-                )
-                VALUES (?, 0, ?)
+                UPDATE sincronizacoes
+                SET status = 'CONCLUIDA',
+                    total_lidos = ?,
+                    total_criados = ?,
+                    total_atualizados = ?,
+                    total_erros = 0,
+                    finalizada_em = strftime(
+                        '%Y-%m-%dT%H:%M:%fZ', 'now'
+                    ),
+                    detalhes_erro = NULL
+                WHERE id = ?
                 """,
-                (produto_id, produto["estoque_minimo"]),
+                (total_lidos, criados, atualizados, sincronizacao_id),
             )
 
-            if produto["quantidade"] > 0:
-                registrar_movimentacao_em_transacao(
-                    con,
-                    produto_id=produto_id,
-                    tipo="ENTRADA",
-                    quantidade=produto["quantidade"],
-                    motivo="Estoque inicial via importação",
-                    origem="importacao",
-                    referencia_externa=(
-                        f"{sincronizacao_id}:{produto['sku']}"
-                    ),
-                )
+            con.commit()
 
-            criados += 1
+            return {
+                "sincronizacao_id": sincronizacao_id,
+                "total_lidos": total_lidos,
+                "total_criados": criados,
+                "total_atualizados": atualizados,
+                "total_erros": 0,
+                "observacao": "Saldo dos produtos existentes preservado.",
+            }
 
-        con.execute(
-            """
-            UPDATE sincronizacoes
-            SET status = 'CONCLUIDA',
-                total_criados = ?,
-                total_atualizados = ?,
-                total_erros = 0,
-                finalizada_em = strftime(
-                    '%Y-%m-%dT%H:%M:%fZ', 'now'
-                )
-            WHERE id = ?
-            """,
-            (criados, atualizados, sincronizacao_id),
-        )
+    except Exception as erro:
+            con.rollback()
 
-        con.commit()
+            # Preserva a tentativa e registra a falha fora da
+            # transação operacional que foi revertida.
+            if sincronizacao_id is not None:
+                try:
+                    con.execute("BEGIN IMMEDIATE")
+                    con.execute(
+                        """
+                        UPDATE sincronizacoes
+                        SET status = 'ERRO',
+                            total_lidos = ?,
+                            total_erros = 1,
+                            detalhes_erro = ?,
+                            finalizada_em = strftime(
+                                '%Y-%m-%dT%H:%M:%fZ', 'now'
+                            )
+                        WHERE id = ?
+                        """,
+                        (total_lidos, str(erro), sincronizacao_id),
+                    )
+                    con.commit()
+                except sqlite3.Error:
+                    con.rollback()
 
-        return {
-            "sincronizacao_id": sincronizacao_id,
-            "total_lidos": len(produtos),
-            "total_criados": criados,
-            "total_atualizados": atualizados,
-            "total_erros": 0,
-            "observacao": "Saldo dos produtos existentes preservado.",
-        }
+            raise
 
-    except Exception:
-        con.rollback()
-        raise
+    finally:
+        con.close()
+
 
 def listar_importacoes(*, limite=50, deslocamento=0):
     """Lista o histórico de importações CSV e XLSX."""
