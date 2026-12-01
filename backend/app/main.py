@@ -10,6 +10,7 @@ from app.webhooks.router import router as webhook_router
 from app.alerts.router import router as alerts_router
 from app.products.router import router as products_router
 from app.stock.router import router as stock_router
+from app.previsoes.router import router as previsoes_router
 
 
 app = FastAPI(
@@ -46,6 +47,7 @@ app.include_router(webhook_router)
 app.include_router(alerts_router)
 app.include_router(products_router)
 app.include_router(stock_router)
+app.include_router(previsoes_router)
 
 
 @app.get("/health", tags=["Health"])

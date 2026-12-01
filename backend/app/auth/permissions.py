@@ -21,6 +21,7 @@ ROLE_PERMISSIONS = {
         "reports:read",
         "sync:read",
         "users:manage",
+        "forecast:read",
     }),
 
     "OPERADOR": frozenset({
@@ -29,6 +30,7 @@ ROLE_PERMISSIONS = {
         "stock:movement:create",
         "stock:history:read",
         "reports:read",
+        "forecast:read",
     }),
 }
 
