@@ -1,37 +1,37 @@
 # Avaliação do modelo de previsão de demanda (AS-07 / AS-08)
 
-> Gerado automaticamente por `py -m ml.training.train --report`. Versão do modelo: `demand-v1-37826305`.
+> Gerado automaticamente por `py -m ml.training.train --report`. Versão do modelo: `demand-v1-fd6bc337`.
 
 ## Dados
 - Natureza dos dados: **sintetica** (sintéticos: NÃO representam vendas reais)
-- Produtos (SKU): 20 | Linhas de demanda diária: 14595
-- Período: 2024-11-10 a 2026-11-09
+- Produtos (SKU): 20 | Linhas de demanda diária: 14596
+- Período: 2024-12-01 a 2026-11-30
 
 ## Divisão cronológica
-- Treino: 2024-11-10 a 2026-04-03 (9635 linhas)
-- Validação: após 2026-04-03 até 2026-07-22 (2200 linhas)
-- Teste: após 2026-07-22 até 2026-11-09 (2200 linhas)
+- Treino: 2024-12-01 a 2026-04-24 (9636 linhas)
+- Validação: após 2026-04-24 até 2026-08-12 (2200 linhas)
+- Teste: após 2026-08-12 até 2026-11-30 (2200 linhas)
 
 ## Baselines (janelas de 7 dias)
 Validação:
 
 | Modelo | MAE | WAPE | Viés | WAPE do total 7d |
 |---|---|---|---|---|
-| ingenuo_ultimo_valor | 4.818 | 40.0% | 19.8% | 30.2% |
-| sazonal_ingenuo_7 | 3.744 | 31.1% | 1.6% | 11.8% |
-| media_movel_7 | 3.473 | 28.8% | 1.6% | 11.8% |
-| media_movel_28 | 3.386 | 28.1% | 3.3% | 9.6% |
-| media_historica | 3.636 | 30.2% | -15.8% | 17.4% |
+| ingenuo_ultimo_valor | 4.387 | 38.9% | 16.3% | 28.3% |
+| sazonal_ingenuo_7 | 3.562 | 31.6% | 1.6% | 12.2% |
+| media_movel_7 | 3.253 | 28.8% | 1.6% | 12.2% |
+| media_movel_28 | 3.172 | 28.1% | 4.2% | 10.1% |
+| media_historica | 3.218 | 28.5% | -9.9% | 13.6% |
 
 Teste:
 
 | Modelo | MAE | WAPE | Viés | WAPE do total 7d |
 |---|---|---|---|---|
-| ingenuo_ultimo_valor | 3.328 | 35.7% | 0.2% | 24.5% |
-| sazonal_ingenuo_7 | 3.181 | 34.1% | 0.5% | 12.0% |
-| media_movel_7 | 2.784 | 29.8% | 0.5% | 12.0% |
-| media_movel_28 | 2.727 | 29.2% | 2.1% | 10.0% |
-| media_historica | 2.841 | 30.4% | 9.4% | 12.6% |
+| ingenuo_ultimo_valor | 3.590 | 38.6% | -3.7% | 27.3% |
+| sazonal_ingenuo_7 | 3.245 | 34.9% | -0.2% | 12.8% |
+| media_movel_7 | 2.890 | 31.1% | -0.2% | 12.8% |
+| media_movel_28 | 2.810 | 30.3% | -0.0% | 10.3% |
+| media_historica | 2.930 | 31.6% | 9.2% | 12.1% |
 
 Baseline escolhido (menor WAPE na validação): **media_movel_28**.
 
@@ -39,9 +39,9 @@ Baseline escolhido (menor WAPE na validação): **media_movel_28**.
 
 | Modelo | MAE | WAPE | Viés | WAPE do total 7d |
 |---|---|---|---|---|
-| regressao_linear | 2.839 | 23.6% | 1.6% | 9.3% |
-| random_forest | 2.753 | 22.9% | 1.4% | 9.6% |
-| hist_gradient_boosting | 2.739 | 22.7% | 0.4% | 9.7% |
+| regressao_linear | 2.737 | 24.3% | 1.2% | 9.7% |
+| random_forest | 2.641 | 23.4% | 1.8% | 9.7% |
+| hist_gradient_boosting | 2.619 | 23.2% | 1.0% | 9.5% |
 
 Modelo escolhido: **hist_gradient_boosting**.
 
@@ -49,10 +49,10 @@ Modelo escolhido: **hist_gradient_boosting**.
 
 | Modelo | MAE | WAPE | Viés | WAPE do total 7d |
 |---|---|---|---|---|
-| hist_gradient_boosting (final) | 2.343 | 25.1% | 0.4% | 10.2% |
-| media_movel_28 (baseline) | 2.727 | 29.2% | 2.1% | 10.0% |
+| hist_gradient_boosting (final) | 2.381 | 25.6% | -0.2% | 9.7% |
+| media_movel_28 (baseline) | 2.810 | 30.3% | -0.0% | 10.3% |
 
-O candidato 'hist_gradient_boosting' teve o menor WAPE na validação (22.7%). O melhor baseline na validação foi 'media_movel_28' (28.1%). No teste, o modelo final obteve WAPE 25.1% contra 29.2% do baseline. No total acumulado do horizonte, o WAPE foi 10.2% (modelo) contra 10.0% (baseline). O modelo supera o baseline no teste (WAPE diário).
+O candidato 'hist_gradient_boosting' teve o menor WAPE na validação (23.2%). O melhor baseline na validação foi 'media_movel_28' (28.1%). No teste, o modelo final obteve WAPE 25.6% contra 30.3% do baseline. No total acumulado do horizonte, o WAPE foi 9.7% (modelo) contra 10.3% (baseline). O modelo supera o baseline no teste (WAPE diário).
 
 ## Verificações de vazamento temporal
 - treino_termina_antes_da_validacao: OK
