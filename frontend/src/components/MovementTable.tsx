@@ -11,7 +11,7 @@ export function MovementTable({
   movements: Movement[];
   compact?: boolean;
   onCorrect: (movement: Movement) => void;
-  correctedMovementIds?: Set<number | undefined>;
+  correctedMovementIds?: Set<number>;
 }) {
   return (
     <div className="table-scroll">
@@ -40,7 +40,9 @@ export function MovementTable({
                   <b>{m.product}</b>
                 </div>
                 {m.note && (
-                  <small className="subline">Justificativa: {m.note}</small>
+                  <small className="subline">
+                    Justificativa: {m.note}
+                  </small>
                 )}
               </td>
               <td>
@@ -61,7 +63,10 @@ export function MovementTable({
                       onClick={() => onCorrect(m)}
                       disabled={correctedMovementIds?.has(m.id)}
                     >
-                      <RotateCcw size={14} /> {correctedMovementIds?.has(m.id) ? "Já corrigido" : "Corrigir lançamento"}
+                      <RotateCcw size={14} />
+                      {correctedMovementIds?.has(m.id)
+                        ? "Já corrigido"
+                        : "Corrigir lançamento"}
                     </button>
                   )}
                 </td>
@@ -70,6 +75,7 @@ export function MovementTable({
           ))}
         </tbody>
       </table>
+
       {movements.length === 0 && (
         <Empty text="Nenhuma movimentação encontrada." />
       )}
