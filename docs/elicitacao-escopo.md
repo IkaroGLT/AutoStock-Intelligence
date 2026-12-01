@@ -1,79 +1,62 @@
 # AutoStock Intelligence — Plano de elicitação e escopo
 
-**Versão:** 0.1  
-**Issue:** AS-01  
-**Importante:** este arquivo distingue evidências verificadas, atividades propostas e atividades ainda não realizadas.
+**Origem:** AS-01  
+**Atualização:** AS-11 — 01/12/2026
 
-## 1. Problema
+## 1. Problema investigado
 
-Microempreendedores e empresas de médio porte frequentemente enfrentam dificuldade de acompanhar saldos, movimentações e necessidade de reposição em períodos de alta demanda. O projeto propõe centralizar registros e alertas para reduzir conferências manuais recorrentes, sem eliminar a necessidade de verificações físicas periódicas.
+Pessoas responsáveis por estoque podem enfrentar divergências entre saldo registrado e quantidade física, erros de lançamento, necessidade de conferência recorrente e dificuldade para identificar reposição. O projeto investiga uma solução web que centralize registros, rastreie movimentações e apresente indicadores.
+
+A solução não elimina inventários físicos nem substitui a decisão humana.
 
 ## 2. Técnica A — Análise documental
 
-**Objetivo:** identificar regras implementadas, riscos conhecidos, contratos existentes e funções reaproveitáveis.
+**Objetivo:** compreender processos existentes, estruturas, regras e lacunas técnicas.
 
-**Materiais examinados na preparação deste documento:**
+O plano da AS-01 registrou análise de documentação e código de projetos de referência, incluindo README, arquitetura, esquema SQL, rotas e testes. Essa técnica fundamentou requisitos de cadastro, saldo, movimentações, integração, idempotência e auditoria.
 
-- `Mock_Estoque_API/README.md` e `docs/arquitetura.md` (escopo, endpoints, arquitetura e limitações).
-- `Mock_Estoque_API/schema.sql` e `app.py` (tabelas e regras de saldo/movimentações).
-- `Mock_Estoque_API/docs/contrato_integracao_vendas.md` (evento e idempotência).
-- `fabrica-software-controle-estoque/README.md` (funcionalidades e interface acadêmica anterior).
+**Limite da evidência:** o documento registra a análise realizada pela equipe, mas não representa uma auditoria independente de todos os sistemas de referência. A equipe deve manter os materiais de origem e registrar revisões relevantes.
 
-**Resultados técnicos iniciais:** existe uma API REST com operações de produtos, saldo, importação, movimentações, webhooks e auditoria; o esquema possui cinco tabelas; a autenticação atual cobre integrações e deve ser ampliada para operações de usuários; a correção histórica com vínculo e identidade do usuário exige nova especificação. Ambos os repositórios originais serão preservados.
+## 3. Técnica B — Questionário
 
-**Evidência acadêmica a organizar:** referências dos arquivos, registro de quem fez a análise, data, síntese das conclusões, decisões e confirmação pela equipe.
+**Objetivo:** identificar dificuldades relatadas por pessoas com experiência prática em controle de estoque.
 
-## 3. Técnica B — Questionário com potenciais usuários
+**Período de aplicação:** 13 a 17/11/2026.  
+**Registros recebidos:** 5.  
+**Respostas consideradas:** 4 com consentimento.  
+**Exclusão:** 1 registro sem consentimento.  
+**Amostra:** exploratória, não probabilística e não representativa estatisticamente.
 
-**Objetivo:** validar problemas reais e priorizar funcionalidades com pessoas que executam ou acompanham controle de estoque.
+Entre as quatro respostas consentidas, todas relataram conferência física diária. Foram mencionados erros de contagem, divergências entre registros e quantidades físicas, dificuldades com cadastro/organização de produtos e necessidade de acompanhar estoque mínimo e reposição.
 
-**Amostra proposta:** entre 3 e 5 participantes com experiência prática; número final e perfil devem ser declarados no relatório. Não afirmar representatividade estatística.
+O relatório analítico está em [`academico/validacao-as11.md`](academico/validacao-as11.md).
 
-**Perguntas sugeridas:**
+## 4. Escopo do MVP
 
-1. Como você registra hoje entradas e saídas de estoque?
-2. Com que frequência confere fisicamente o estoque?
-3. Quais são os três erros mais comuns no processo?
-4. Quando uma entrada é lançada incorretamente, como realiza a correção?
-5. Quais alertas seriam mais úteis para evitar falta de mercadoria?
-6. Costuma utilizar planilhas, sistema de vendas ou anotações manuais?
-7. Qual informação do dashboard ajudaria sua rotina?
-8. A previsão de demanda seria útil? Que dados históricos estão disponíveis?
+**Incluído no escopo:**
+- Autenticação e autorização.
+- Cadastro, consulta e atualização de produtos.
+- Entradas, saídas e histórico.
+- Correções auditáveis conforme RF-13.
+- Importação CSV/XLSX.
+- Webhooks autenticados e idempotentes.
+- Alertas e indicadores.
+- Investigação experimental de previsão de demanda.
+- Testes, CI e documentação.
 
-**Evidências esperadas:** formulário utilizado, participantes anonimizados, respostas reais, data de aplicação, resumo por tema e decisões derivadas das respostas.
+**Fora do escopo inicial:**
+- ERP de terceiros em produção.
+- Pagamentos.
+- Aplicativo móvel nativo.
+- Múltiplos depósitos com transferência automatizada.
+- Operação offline complexa.
+- Reconciliação totalmente autônoma.
+- Garantia de precisão de previsão sem histórico suficiente.
 
-**Status atualizado em 18/11/2026:** questionário planejado na AS-01 e aplicado entre 13 e 17 de novembro de 2026. Os resultados foram analisados na AS-11 e estão documentados em [`academico/validacao-as11.md`](academico/validacao-as11.md).
+## 5. Decisões derivadas
 
-### 3.1. Registro da aplicação — atualização AS-11
+A pesquisa sustenta a relevância de centralização, rastreabilidade, conferência orientada por exceções e monitoramento de estoque mínimo. Não comprova eficácia do AutoStock, redução percentual de tempo, precisão de previsão ou eliminação de inventários.
 
-A aplicação do questionário resultou em cinco registros de participação.
+## 6. Aprovação e manutenção
 
-Quatro participantes concordaram com a participação voluntária e declararam experiência direta com controle de estoque. Um registro sem consentimento foi excluído.
-
-Todos os quatro participantes consentidos relataram realizar conferências físicas diariamente.
-
-Os principais temas identificados foram:
-
-- Conferência física frequente.
-- Erros de contagem, cadastro e movimentação.
-- Divergências entre registros e estoque físico.
-- Procedimentos manuais de correção.
-- Interesse em informações de estoque mínimo e reposição.
-- Interesse na utilização de dados históricos para apoiar previsões.
-
-A amostra possui caráter exploratório e não representa estatisticamente o mercado.
-
-A análise detalhada e suas limitações estão registradas em [`academico/validacao-as11.md`](academico/validacao-as11.md).
-
-## 4. Escopo aprovado para revisão
-
-**Dentro do MVP:** usuários/permissões; cadastro de produtos; entrada, saída e RF-13; histórico; importação; webhooks simulados; alertas; dashboard; dados/ML com avaliação; testes e documentação.
-
-**Fora do MVP:** ERP real de terceiros, pagamentos, múltiplas filiais, aplicação mobile nativa, reconciliação totalmente autônoma sem revisão humana e previsão de alta confiança sem histórico suficiente.
-
-## 5. Registro de aprovação
-
-- [ ] Revisar escopo e requisitos com a equipe.
-- [ ] Decidir prioridades e ajustes com base nos resultados de elicitação.
-- [ ] Registrar data e pessoa responsável pela aprovação.
-- [ ] Anexar ou vincular evidências na AS-01/AS-11, respeitando privacidade dos participantes.
+A equipe deve registrar formalmente a aprovação do escopo, responsável e data. Alterações devem ser refletidas em `docs/requisitos.md`, histórias BDD e matriz de rastreabilidade.
