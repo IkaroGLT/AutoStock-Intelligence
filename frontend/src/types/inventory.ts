@@ -1,3 +1,4 @@
+
 export type Product = {
   id: number;
   name: string;
@@ -6,12 +7,16 @@ export type Product = {
   stock: number;
   minimum: number;
   price: number;
-  status: "Em estoque" | "Abaixo do mínimo" | "Sem estoque";
+  costPrice?: number;
+  ean?: string | null;
+  description?: string | null;
+  active?: boolean;
+  status: "Em estoque" | "Abaixo do mínimo" | "Sem estoque" | "Inativo";
 };
+
 
 export type Movement = {
   id: number;
-  // Movimentos antigos, salvos no navegador antes da AS-04, não têm productId.
   productId?: number;
   product: string;
   type: "Entrada" | "Saída" | "Correção";
@@ -21,15 +26,19 @@ export type Movement = {
   after: number;
   note?: string;
   correctionOf?: number;
+  corrected?: boolean;
 };
+
 
 export type ProductFormState = {
   name: string;
   sku: string;
   category: string;
-  stock: string;
+  ean: string;
+  description: string;
   minimum: string;
   price: string;
+  costPrice: string;
 };
 
 export type MovementFormState = {

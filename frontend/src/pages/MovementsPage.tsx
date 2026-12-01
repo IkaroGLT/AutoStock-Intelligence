@@ -4,6 +4,8 @@ import type { Movement } from "../types/inventory";
 import { PageHeader } from "../components/common";
 import { MovementTable } from "../components/MovementTable";
 
+type MovementFilter = "Todas" | Movement["type"];
+
 export function MovementsPage({
   movements,
   onAdd,
@@ -13,14 +15,18 @@ export function MovementsPage({
   onAdd: () => void;
   onCorrect: (m: Movement) => void;
 }) {
-  const [filter, setFilter] = useState("Todas");
+  const [filter, setFilter] = useState<MovementFilter>("Todas");
+
   const rows = movements.filter(
-    (m: Movement) => filter === "Todas" || m.type === filter,
+    (movement) => filter === "Todas" || movement.type === filter,
   );
+
   const correctedMovementIds = new Set(
-    movements.filter((movement) => movement.correctionOf !== undefined)
-      .map((movement) => movement.correctionOf),
+    movements
+      .filter((movement) => movement.corrected)
+      .map((movement) => movement.id),
   );
+
   return (
     <>
       <PageHeader
@@ -33,6 +39,7 @@ export function MovementsPage({
           </button>
         }
       />
+
       <section className="panel table-panel">
         <div className="toolbar">
           <div>
@@ -41,19 +48,31 @@ export function MovementsPage({
               Consulte os lançamentos e suas alterações.
             </small>
           </div>
-          <select value={filter} onChange={(e) => setFilter(e.target.value)}>
-            <option>Todas</option>
-            <option>Entrada</option>
-            <option>Saída</option>
-            <option>Correção</option>
+
+          <select
+            value={filter}
+            onChange={(event) =>
+              setFilter(event.target.value as MovementFilter)
+            }
+          >
+            <option value="Todas">Todas</option>
+            <option value="Entrada">Entrada</option>
+            <option value="Saída">Saída</option>
+            <option value="Correção">Correção</option>
           </select>
         </div>
+
         <div className="table-scroll">
-          <MovementTable movements={rows} onCorrect={onCorrect} correctedMovementIds={correctedMovementIds} />
+          <MovementTable
+            movements={rows}
+            onCorrect={onCorrect}
+            correctedMovementIds={correctedMovementIds}
+          />
         </div>
+
         <div className="table-footer">
-          Correções são registradas como novos eventos; o lançamento original é
-          preservado.
+          Correções são registradas como novos eventos; o lançamento
+          original é preservado.
         </div>
       </section>
     </>

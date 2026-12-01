@@ -33,6 +33,7 @@ def test_database_initialization(tmp_path):
             "eventos_webhook",
             "sincronizacoes",
             "usuarios",
+            "correcoes_movimentacao",
         }
 
         assert tables == expected

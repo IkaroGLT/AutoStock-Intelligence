@@ -1,5 +1,6 @@
-
 """Acesso aos dados dos usuários do AutoStock Intelligence."""
+
+import re
 
 from app.auth.security import hash_password
 from app.db.connection import connect
@@ -111,18 +112,67 @@ def create_user(nome: str, email: str, password: str, papel: str):
 
         user_id = cursor.lastrowid
 
+        usuario = get_user_by_id_in_transaction(con, user_id)
+
+        con.commit()
+        return usuario
+
+    except Exception:
+        con.rollback()
+        raise
+    finally:
+        con.close()
+
+
+def update_user_profile(user_id: int, nome: str, email: str):
+    """Atualiza nome e e-mail sem alterar a senha ou o papel."""
+
+    nome = nome.strip() if nome else ""
+    email = email.strip().lower() if email else ""
+
+    if not nome:
+        raise ValueError("O nome do usuário é obrigatório.")
+
+    if not email:
+        raise ValueError("O e-mail é obrigatório.")
+
+    formato_email = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+
+    if not re.fullmatch(formato_email, email):
+        raise ValueError("Informe um endereço de e-mail válido.")
+
+    con = connect()
+
+    try:
+        con.execute("BEGIN IMMEDIATE")
+
         usuario = con.execute(
             """
-            SELECT id, nome, email, papel, ativo,
-                   criado_em, atualizado_em
+            SELECT id
             FROM usuarios
             WHERE id = ?
             """,
             (user_id,),
         ).fetchone()
 
+        if usuario is None:
+            raise UserNotFoundError("Usuário não encontrado.")
+
+        con.execute(
+            """
+            UPDATE usuarios
+            SET nome = ?,
+                email = ?,
+                atualizado_em = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+            WHERE id = ?
+            """,
+            (nome, email, user_id),
+        )
+
+        atualizado = get_user_by_id_in_transaction(con, user_id)
+
         con.commit()
-        return usuario
+        return atualizado
 
     except Exception:
         con.rollback()
