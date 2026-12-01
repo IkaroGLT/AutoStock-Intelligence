@@ -1,6 +1,20 @@
-import { Eye, Filter, Package, Pencil, Plus, Search } from "lucide-react";
+
+import {
+  Eye,
+  Filter,
+  Package,
+  Pencil,
+  Plus,
+  Search,
+} from "lucide-react";
+
 import type { Product } from "../types/inventory";
-import { Empty, PageHeader, Status } from "../components/common";
+
+import {
+  Empty,
+  PageHeader,
+  Status,
+} from "../components/common";
 
 export function ProductsPage({
   products,
@@ -11,6 +25,8 @@ export function ProductsPage({
   setCategory,
   status,
   setStatus,
+  categories,
+  loading,
   onAdd,
   onView,
   onEdit,
@@ -23,6 +39,8 @@ export function ProductsPage({
   setCategory: (value: string) => void;
   status: string;
   setStatus: (value: string) => void;
+  categories: string[];
+  loading: boolean;
   onAdd: () => void;
   onView: (product: Product) => void;
   onEdit: (product: Product) => void;
@@ -34,42 +52,55 @@ export function ProductsPage({
         title="Produtos"
         subtitle="Gerencie os produtos cadastrados no seu estoque."
         action={
-          <button className="btn btn-primary" onClick={onAdd}>
-            <Plus size={16} /> Cadastrar produto
+          <button
+            className="btn btn-primary"
+            onClick={onAdd}
+            disabled={loading}
+          >
+            <Plus size={16} />
+            Cadastrar produto
           </button>
         }
       />
+
       <section className="panel table-panel">
         <div className="toolbar">
           <div className="filter-search">
             <Search size={17} />
+
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Pesquisar por nome ou SKU..."
             />
           </div>
+
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value)}
           >
-            <option>Todas</option>
-            {[
-              "Brinquedos educativos",
-              "Jogos",
-              "Pelúcias",
-              "Brinquedos",
-              "Educativos",
-            ].map((x) => (
-              <option key={x}>{x}</option>
+            <option value="Todas">Todas</option>
+
+            {categories.map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
             ))}
           </select>
-          <select value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option>Todas</option>
-            <option>Em estoque</option>
-            <option>Abaixo do mínimo</option>
-            <option>Sem estoque</option>
+
+          <select
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+          >
+            <option value="Todas">Todas</option>
+            <option value="Em estoque">Em estoque</option>
+            <option value="Abaixo do mínimo">
+              Abaixo do mínimo
+            </option>
+            <option value="Sem estoque">Sem estoque</option>
+            <option value="Inativo">Inativo</option>
           </select>
+
           <button
             className="btn btn-outline"
             onClick={() => {
@@ -79,9 +110,11 @@ export function ProductsPage({
               setStatus("Todas");
             }}
           >
-            <Filter size={15} /> Limpar
+            <Filter size={15} />
+            Limpar
           </button>
         </div>
+
         <div className="table-scroll">
           <table>
             <thead>
@@ -95,52 +128,68 @@ export function ProductsPage({
                 <th>Ações</th>
               </tr>
             </thead>
+
             <tbody>
-              {products.map((p: Product) => (
-                <tr key={p.id}>
-                  <td>
-                    <div className="product-cell">
-                      <span className="product-thumb">
-                        <Package size={17} />
-                      </span>
-                      <b>{p.name}</b>
-                    </div>
-                  </td>
-                  <td className="muted">{p.sku}</td>
-                  <td>{p.category}</td>
-                  <td>
-                    <b>{p.stock} un.</b>
-                  </td>
-                  <td>{p.minimum} un.</td>
-                  <td>
-                    <Status status={p.status} />
-                  </td>
-                  <td>
-                    <button
-                      className="table-icon"
-                      onClick={() => onView(p)}
-                      aria-label={`Ver produto ${p.name} (${p.sku})`}
-                    >
-                      <Eye size={16} />
-                    </button>
-                    <button
-                      className="table-icon"
-                      onClick={() => onEdit(p)}
-                      aria-label={`Editar produto ${p.name} (${p.sku})`}
-                    >
-                      <Pencil size={16} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {!loading &&
+                products.map((product) => (
+                  <tr key={product.id}>
+                    <td>
+                      <div className="product-cell">
+                        <span className="product-thumb">
+                          <Package size={17} />
+                        </span>
+
+                        <b>{product.name}</b>
+                      </div>
+                    </td>
+
+                    <td className="muted">
+                      {product.sku}
+                    </td>
+
+                    <td>{product.category}</td>
+
+                    <td>
+                      <b>{product.stock} un.</b>
+                    </td>
+
+                    <td>{product.minimum} un.</td>
+
+                    <td>
+                      <Status status={product.status} />
+                    </td>
+
+                    <td>
+                      <button
+                        className="table-icon"
+                        onClick={() => onView(product)}
+                        aria-label={`Ver produto ${product.name} (${product.sku})`}
+                      >
+                        <Eye size={16} />
+                      </button>
+
+                      <button
+                        className="table-icon"
+                        onClick={() => onEdit(product)}
+                        aria-label={`Editar produto ${product.name} (${product.sku})`}
+                      >
+                        <Pencil size={16} />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
             </tbody>
           </table>
-          {products.length === 0 && (
+
+          {loading ? (
+            <Empty text="Carregando produtos da API..." />
+          ) : products.length === 0 ? (
             <Empty text="Nenhum produto encontrado com esses filtros." />
-          )}
+          ) : null}
         </div>
+
         <div className="table-footer">
-          Exibindo <b>{products.length}</b> produto(s) • Dados fictícios
+          Exibindo <b>{products.length}</b> produto(s) • Dados da API
         </div>
       </section>
     </>

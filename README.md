@@ -12,16 +12,18 @@ A proposta é reduzir a necessidade de verificações manuais frequentes, permit
 
 O projeto está sendo desenvolvido de forma incremental, com módulos separados por responsabilidade.
 
-| Módulo                     | Situação                                                            |
-| -------------------------- | ------------------------------------------------------------------- |
-| Backend — FastAPI          | Estrutura e funcionalidades iniciais implementadas                  |
-| Autenticação e autorização | Implementação da AS-03 realizada                                    |
-| Banco de dados SQLite      | Estrutura inicial implementada                                      |
-| Webhooks                   | Recebimento, autenticação e registro de eventos implementados       |
-| Frontend                   | Interface demonstrativa implementada                                |
-| Integração Frontend/API    | Em desenvolvimento                                                  |
-| Machine Learning           | Estrutura inicial preparada                                         |
-| Documentação acadêmica     | Documentos de requisitos, testes, qualidade e validação organizados |
+| Módulo                     | Situação                                                                               |
+| -------------------------- | -------------------------------------------------------------------------------------- |
+| Backend — FastAPI          | Estrutura e funcionalidades iniciais implementadas                                     |
+| Autenticação e autorização | Implementação da AS-03 realizada                                                       |
+| Banco de dados SQLite      | Estrutura inicial implementada                                                         |
+| Importação de estoque      | Importação CSV/XLSX e consulta do histórico implementadas                              |
+| Webhooks                   | Recebimento, autenticação, processamento, idempotência e reprocessamento implementados |
+| Alertas operacionais       | Consulta de estoque baixo e resumo semanal de exceções implementados                   |
+| Frontend                   | Interface demonstrativa implementada                                                   |
+| Integração Frontend/API    | Em desenvolvimento                                                                     |
+| Machine Learning           | Estrutura inicial preparada                                                            |
+| Documentação acadêmica     | Documentos de requisitos, testes, qualidade e validação organizados                    |
 
 As funcionalidades devem ser consideradas conforme seu estado real de implementação. A existência de uma estrutura ou documentação não significa que todos os recursos planejados estejam concluídos.
 
@@ -56,15 +58,28 @@ AutoStock-Intelligence/
 │   │   │   ├── security.py
 │   │   │   └── service.py
 │   │   │
+│   │   ├── imports/
+│   │   │   ├── __init__.py
+│   │   │   ├── router.py
+│   │   │   └── service.py
+│   │   │
+│   │   ├── stock/
+│   │   │   ├── __init__.py
+│   │   │   └── service.py
+│   │   │
+│   │   ├── webhooks/
+│   │   │   ├── router.py
+│   │   │   └── security.py
+│   │   │
+│   │   ├── alerts/
+│   │   │   ├── router.py
+│   │   │   └── service.py
+│   │   │
 │   │   ├── db/
 │   │   │   ├── config.py
 │   │   │   ├── connection.py
 │   │   │   ├── init_db.py
 │   │   │   └── schema.sql
-│   │   │
-│   │   ├── webhooks/
-│   │   │   ├── router.py
-│   │   │   └── security.py
 │   │   │
 │   │   └── main.py
 │   │
@@ -73,7 +88,9 @@ AutoStock-Intelligence/
 │   │   ├── test_auth.py
 │   │   ├── test_database.py
 │   │   ├── test_health.py
-│   │   └── test_webhook_auth.py
+│   │   ├── test_webhook_auth.py
+│   │   ├── test_alerts.py
+│   │   └── test_weekly_summary.py
 │   │
 │   ├── .env.example
 │   └── requirements.txt
@@ -134,6 +151,7 @@ AutoStock-Intelligence/
 │   │   └── validacao-as11.md
 │   │
 │   ├── arquitetura.md
+│   ├── as06.MD
 │   ├── contrato-rf13.md
 │   ├── elicitacao-escopo.md
 │   ├── matriz-permissoes.md
@@ -262,27 +280,143 @@ A autenticação de usuários utiliza JWT, com controle de acesso baseado em pap
 - Segredo JWT fornecido por variável de ambiente.
 - Proteção independente para autenticação de Webhooks.
 
+## Importação de estoque
+
+O módulo de importações permite cadastrar e atualizar produtos por arquivos CSV e XLSX.
+
+### Endpoints
+
+| Método | Endpoint       | Permissão     |
+| ------ | -------------- | ------------- |
+| POST   | `/importacoes` | `imports:run` |
+| GET    | `/importacoes` | `sync:read`   |
+
+O endpoint de consulta aceita os parâmetros `limite` e `deslocamento` para paginação.
+
+### Regras da importação
+
+- Arquivos CSV com codificação UTF-8.
+- Arquivos XLSX com leitura da primeira planilha.
+- Limite máximo de 5 MB.
+- Colunas obrigatórias: `sku`, `nome`, `categoria`, `preco_custo`, `preco_venda`, `quantidade`, `estoque_minimo` e `ativo`.
+- SKUs duplicados no mesmo arquivo são rejeitados.
+- Produtos existentes têm seus dados cadastrais atualizados, mas preservam o saldo atual.
+- Produtos novos recebem seu estoque inicial por meio do serviço central de movimentações.
+- Atualizações de saldo utilizam o serviço central de movimentações.
+- A importação é transacional: falhas provocam rollback das alterações realizadas.
+- Em caso de falha durante a transação, o registro de sincronização também é revertido.
+- Importações concluídas são registradas na tabela `sincronizacoes`, com contadores de produtos lidos, criados, atualizados e erros.
+
+**Limitação atual:** tentativas de importação que falham não permanecem no histórico de sincronizações, pois o registro é criado dentro da mesma transação que sofre rollback. A implementação também não mantém um histórico individual de linhas rejeitadas.
+
 ## Webhooks
 
-O módulo de Webhooks permite receber eventos externos relacionados às movimentações do sistema.
+O módulo de Webhooks recebe, autentica, registra e processa eventos externos que representam movimentações de estoque.
 
-### Endpoint
+### Endpoints
 
-```text
-POST /webhooks/events
-```
+| Método | Endpoint                                          | Autenticação      |
+| ------ | ------------------------------------------------- | ----------------- |
+| POST   | `/webhooks/events`                                | `X-Webhook-Token` |
+| POST   | `/webhooks/events/{origem}/{evento_id}/reprocess` | `X-Webhook-Token` |
 
 A autenticação utiliza o cabeçalho:
 
 ```text
-X-Webhook-Token
+X-Webhook-Token: SEU_SEGREDO
 ```
 
-Os eventos recebidos são registrados no banco de dados.
+### Estrutura do evento
 
-A prevenção de duplicidade utiliza a combinação entre origem e identificador do evento.
+O corpo da requisição contém:
 
-Atualmente, o módulo contempla autenticação, recebimento e persistência dos eventos. O processamento posterior das movimentações deverá ser desenvolvido em etapas futuras.
+- `origem`: identificação do sistema de origem.
+- `evento_id`: identificador único do evento dentro da origem.
+- `tipo_evento`: `ENTRADA` ou `SAIDA`.
+- `payload`: objeto contendo os dados da movimentação.
+
+Exemplo de payload:
+
+```json
+{
+  "origem": "sistema-externo",
+  "evento_id": "evento-001",
+  "tipo_evento": "ENTRADA",
+  "payload": {
+    "sku": "PROD-001",
+    "quantidade": 10,
+    "motivo": "Reposição de estoque"
+  }
+}
+```
+
+### Processamento e idempotência
+
+- O produto é identificado pelo SKU.
+- A quantidade deve ser um inteiro positivo.
+- O motivo da movimentação é obrigatório.
+- Eventos válidos geram movimentações por meio do serviço central de estoque.
+- A chave idempotente é composta por `(origem, evento_id)`.
+- Repetições com o mesmo identificador e conteúdo não geram uma segunda movimentação.
+- Reutilização do mesmo identificador com conteúdo diferente retorna conflito HTTP 409.
+- Eventos com falhas de negócio permanecem registrados com status `ERRO`.
+- Falhas de armazenamento provocam rollback da transação.
+
+### Reprocessamento de eventos
+
+O endpoint:
+
+```text
+POST /webhooks/events/{origem}/{evento_id}/reprocess
+```
+
+Permite tentar novamente o processamento de um evento que esteja com status `ERRO`.
+
+Comportamentos:
+
+- Evento inexistente: HTTP 404.
+- Evento que não está com status `ERRO`: HTTP 409.
+- Evento ainda inválido: permanece com status `ERRO`, sem gerar movimentação.
+- Evento corrigido e processado com sucesso: passa para `PROCESSADO` e registra a movimentação correspondente.
+
+## Alertas e resumo semanal
+
+O módulo de alertas permite acompanhar situações que exigem atenção operacional.
+
+### Endpoints
+
+| Método | Endpoint                  | Permissão       |
+| ------ | ------------------------- | --------------- |
+| GET    | `/alertas/estoque-baixo`  | `products:read` |
+| GET    | `/alertas/resumo-semanal` | `reports:read`  |
+
+### Alertas de estoque baixo
+
+O endpoint `/alertas/estoque-baixo` lista produtos ativos cuja quantidade atual está no limite mínimo ou abaixo dele.
+
+As informações retornadas incluem:
+
+- Identificador do produto.
+- SKU.
+- Nome.
+- Quantidade atual.
+- Estoque mínimo.
+
+Os resultados são ordenados pela diferença entre estoque mínimo e quantidade atual, priorizando os produtos com maior necessidade de reposição.
+
+### Resumo semanal de exceções
+
+O endpoint `/alertas/resumo-semanal` consolida ocorrências dos últimos sete dias.
+
+O resumo contempla:
+
+- Webhooks com status `ERRO`.
+- Sincronizações com status `ERRO` ou com total de erros maior que zero.
+- Identificadores e informações dos registros.
+- Mensagens de erro disponíveis.
+- Totais de ocorrências por categoria.
+
+O objetivo é permitir uma conferência operacional orientada por exceções, sem substituir a análise e a validação humana.
 
 ## Frontend
 
@@ -378,6 +512,7 @@ A estrutura inicial contempla entidades relacionadas a:
 - Produtos.
 - Movimentações de estoque.
 - Eventos recebidos por Webhooks.
+- Registros de sincronização e importação.
 - Registros auxiliares necessários ao funcionamento da aplicação.
 
 A estrutura pode evoluir conforme os requisitos funcionais e a integração dos módulos forem implementados.
@@ -386,11 +521,17 @@ A estrutura pode evoluir conforme os requisitos funcionais e a integração dos 
 
 Os testes automatizados do Backend utilizam Pytest.
 
-Para executar:
+Para executar a suíte:
 
 ```powershell
 cd backend
 python -m pytest -q
+```
+
+Para executar os testes de Webhooks:
+
+```powershell
+python -m pytest tests/test_webhook_auth.py -v
 ```
 
 O Frontend utiliza ESLint para análise estática e Vite para compilação de produção.
@@ -422,6 +563,7 @@ A documentação do projeto está organizada no diretório `docs/`.
 | Arquivo                          | Conteúdo                                               |
 | -------------------------------- | ------------------------------------------------------ |
 | `docs/arquitetura.md`            | Arquitetura projetada do sistema.                      |
+| `docs/as06.MD`                   | Escopo, contratos, implementação e validação da AS-06. |
 | `docs/contrato-rf13.md`          | Contrato da correção de estoque relacionada ao RF-013. |
 | `docs/elicitacao-escopo.md`      | Elicitação e definição do escopo.                      |
 | `docs/matriz-permissoes.md`      | Matriz de papéis e permissões.                         |

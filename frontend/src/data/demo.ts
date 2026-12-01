@@ -1,4 +1,5 @@
-import type { Movement, Product } from "../types/inventory";
+
+import type { Movement, Product, ProductFormState } from "../types/inventory";
 
 export const initialProducts: Product[] = [
   {
@@ -82,6 +83,7 @@ export const initialProducts: Product[] = [
     status: "Em estoque",
   },
 ];
+
 export const initialMovements: Movement[] = [
   {
     id: 51,
@@ -120,11 +122,14 @@ export const initialMovements: Movement[] = [
     after: 2,
   },
 ];
-export const emptyProductForm = {
+
+export const emptyProductForm: ProductFormState = {
   name: "",
   sku: "",
-  category: "Brinquedos",
-  stock: "0",
+  category: "",
+  ean: "",
+  description: "",
   minimum: "5",
   price: "0",
+  costPrice: "0",
 };

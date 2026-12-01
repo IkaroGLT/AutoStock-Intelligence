@@ -32,3 +32,9 @@ Thumbs.db
 # Dados locais de Machine Learning
 ml/data/*
 !ml/data/.gitkeep
+# ML (AS-07/AS-08): arquivos gerados
+ml/data/*.csv
+ml/data/*.json
+ml/models/*.joblib
+ml/models/*.json
+__pycache__/
