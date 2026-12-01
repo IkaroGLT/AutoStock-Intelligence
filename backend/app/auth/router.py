@@ -1,4 +1,3 @@
-
 """Rotas de autenticação e gerenciamento de usuários do AutoStock Intelligence."""
 
 import sqlite3
@@ -7,17 +6,20 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
-from app.auth.service import authenticate_user
 from app.auth.dependencies import get_current_user
 from app.auth.permissions import require_permission
-
 from app.auth.repository import (
+    LastActiveAdminError,
+    UserNotFoundError,
     create_user,
     list_users,
     update_user_role,
-    update_user_status,
-    UserNotFoundError,
-    LastActiveAdminError,
+)
+from app.auth.service import (
+    SelfDeactivationError,
+    authenticate_user,
+    update_user_profile,
+    update_user_status_for_actor,
 )
 
 
@@ -41,6 +43,11 @@ class CreateUserRequest(BaseModel):
     email: str = Field(min_length=1, max_length=254)
     password: str = Field(min_length=8, max_length=128)
     papel: Literal["ADMIN", "OPERADOR"]
+
+
+class UpdateUserRequest(BaseModel):
+    nome: str = Field(min_length=1, max_length=120)
+    email: str = Field(min_length=1, max_length=254)
 
 
 class UpdateRoleRequest(BaseModel):
@@ -132,6 +139,42 @@ def post_user(
         )
 
 
+@router.patch("/users/{user_id}")
+def patch_user(
+    user_id: int,
+    dados: UpdateUserRequest,
+    usuario=Depends(require_permission("users:manage")),
+):
+    """Atualiza o nome e o e-mail de um usuário."""
+
+    try:
+        usuario_atualizado = update_user_profile(
+            user_id=user_id,
+            nome=dados.nome,
+            email=dados.email,
+        )
+
+        return dict(usuario_atualizado)
+
+    except UserNotFoundError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Usuário não encontrado.",
+        )
+
+    except sqlite3.IntegrityError:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Já existe um usuário com esse e-mail.",
+        )
+
+    except ValueError as erro:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(erro),
+        )
+
+
 @router.patch("/users/{user_id}/role")
 def patch_user_role(
     user_id: int,
@@ -176,9 +219,10 @@ def patch_user_status(
     """Ativa ou desativa um usuário."""
 
     try:
-        usuario_atualizado = update_user_status(
+        usuario_atualizado = update_user_status_for_actor(
             user_id=user_id,
             ativo=dados.ativo,
+            actor_user_id=usuario["id"],
         )
 
         return dict(usuario_atualizado)
@@ -193,6 +237,12 @@ def patch_user_status(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Não é possível desativar o último ADMIN ativo.",
+        )
+
+    except SelfDeactivationError as erro:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(erro),
         )
 
     except ValueError as erro:
