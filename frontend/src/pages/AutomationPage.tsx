@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import {
   Activity,
@@ -70,6 +69,104 @@ function CartaoPrevisao({
   resultado: ResultadoPrevisao;
 }) {
   const { produto, estoque, previsao, reposicao } = resultado;
+
+  const previsaoDisponivel =
+    resultado.previsao_disponivel !== false &&
+    Boolean(estoque && previsao && reposicao);
+
+  if (!previsaoDisponivel || !estoque || !previsao || !reposicao) {
+    return (
+      <article
+        className="panel"
+        style={{
+          display: "grid",
+          gap: 14,
+          alignContent: "start",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "flex-start",
+            gap: 10,
+          }}
+        >
+          <div style={{ display: "flex", gap: 10, minWidth: 0 }}>
+            <span className="stat-icon">
+              <Package />
+            </span>
+
+            <div style={{ minWidth: 0 }}>
+              <h3 style={{ margin: "3px 0 5px", fontSize: 13 }}>
+                {produto.nome}
+              </h3>
+
+              <small className="muted">
+                {produto.sku}
+              </small>
+            </div>
+          </div>
+
+          <span className="status-pill pending">
+            Indisponível
+          </span>
+        </div>
+
+        <div
+          style={{
+            background: "rgba(255, 180, 80, 0.08)",
+            borderRadius: 9,
+            padding: 12,
+            display: "flex",
+            gap: 9,
+            alignItems: "flex-start",
+          }}
+        >
+          <AlertTriangle
+            size={17}
+            color="#efc45e"
+            style={{ flexShrink: 0 }}
+          />
+
+          <div>
+            <strong
+              style={{
+                display: "block",
+                fontSize: 11,
+                marginBottom: 5,
+              }}
+            >
+              Não foi possível gerar a previsão
+            </strong>
+
+            <p
+              style={{
+                margin: 0,
+                fontSize: 11,
+                lineHeight: 1.6,
+                color: "#c5c5c9",
+              }}
+            >
+              {resultado.erro?.mensagem ??
+                "Não existem dados suficientes para gerar a previsão deste produto."}
+            </p>
+          </div>
+        </div>
+
+        <small className="muted">
+          SKU demonstrativo:{" "}
+          {resultado.associacao_demonstrativa.sku_modelo}
+        </small>
+
+        {resultado.erro?.codigo && (
+          <small className="muted">
+            Código do erro: {resultado.erro.codigo}
+          </small>
+        )}
+      </article>
+    );
+  }
 
   return (
     <article
@@ -278,12 +375,16 @@ export function AutomationPage({
   const resultados = dados?.resultados ?? [];
 
   const totalReposicao = resultados.filter(
-    (item) => item.reposicao.status === "REPOR",
+    (item) => item.reposicao?.status === "REPOR",
   ).length;
 
   const totalAtencao = resultados.filter(
-    (item) => item.reposicao.status === "ATENCAO",
+    (item) => item.reposicao?.status === "ATENCAO",
   ).length;
+
+  const ultimaDataHistorico = resultados.find(
+    (item) => item.previsao?.ultima_data_historico,
+  )?.previsao?.ultima_data_historico;
 
   return (
     <>
@@ -595,9 +696,7 @@ export function AutomationPage({
               }}
             >
               Última atualização do histórico:{" "}
-              {formatarData(
-                resultados[0]?.previsao.ultima_data_historico ?? "",
-              )}
+              {formatarData(ultimaDataHistorico ?? "")}
             </p>
           </>
         )}

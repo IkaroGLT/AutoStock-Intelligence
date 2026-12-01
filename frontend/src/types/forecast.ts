@@ -18,7 +18,7 @@ export interface ProdutoPrevisao {
 
 export interface AssociacaoDemonstrativa {
   sku_modelo: string;
-  descricao: string;
+  descricao?: string;
 }
 
 export interface EstoquePrevisao {
@@ -51,13 +51,23 @@ export interface ReposicaoPrevisao {
   limitacoes: string[];
 }
 
+export interface ErroPrevisao {
+  codigo: string;
+  mensagem: string;
+  detalhes: unknown;
+}
+
 export interface ResultadoPrevisao {
   produto: ProdutoPrevisao;
   associacao_demonstrativa: AssociacaoDemonstrativa;
   dados_sinteticos: boolean;
-  estoque: EstoquePrevisao;
-  previsao: DetalhePrevisao;
-  reposicao: ReposicaoPrevisao;
+
+  previsao_disponivel?: boolean;
+  erro?: ErroPrevisao;
+
+  estoque?: EstoquePrevisao;
+  previsao?: DetalhePrevisao;
+  reposicao?: ReposicaoPrevisao;
 }
 
 export interface ListaPrevisoesResponse {
