@@ -1,0 +1,7 @@
+# Dependências do módulo de ML (AS-07/AS-08).
+# Testado com: Python 3.12, pandas 3.0, numpy 2.5, scikit-learn 1.9, joblib 1.6.
+# Versões mínimas abaixo são o piso esperado, mas NÃO foram testadas.
+pandas>=2.2
+numpy>=1.26
+scikit-learn>=1.4
+joblib>=1.3
