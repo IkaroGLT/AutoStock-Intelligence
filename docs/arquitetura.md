@@ -1,129 +1,102 @@
-# AutoStock Intelligence — Arquitetura projetada
+# AutoStock Intelligence — Arquitetura e estado de implementação
 
-**Versão:** 0.2 — proposta para aprovação na AS-01  
-**Issue:** [AS-01](https://github.com/IkaroGLT/AutoStock-Intelligence/issues/1)  
-**Projeto:** AutoStock Intelligence  
-**Status:** minuta técnica; não representa implementação concluída.
+**Documento relacionado:** AS-11  
+**Atualização:** 01/12/2026  
+**Status:** descrição da arquitetura e do estado conhecido; detalhes de cada módulo devem ser confirmados no código da branch integrada.
 
-## 1. Contexto e objetivo
+## 1. Objetivo
 
-O AutoStock Intelligence é um sistema web acadêmico de gerenciamento de estoque destinado a apoiar pequenos e médios negócios. A proposta é centralizar cadastro, entradas, saídas, correções, importações, automações e alertas, reduzindo conferências manuais diárias e permitindo revisões periódicas baseadas em registros e exceções. Uma camada de Machine Learning poderá apoiar decisões de reposição por previsão de demanda.
+Descrever a separação de responsabilidades entre frontend, API, persistência, integrações e módulo de Machine Learning, distinguindo arquitetura implementada de funcionalidades em evolução.
 
-O sistema não promete eliminar totalmente inventários físicos, falhas de lançamento ou necessidade de reconciliação. A conferência física periódica continua sendo controle necessário.
-
-## 2. Arquitetura lógica
+## 2. Visão lógica
 
 ```mermaid
 flowchart TB
-  U[Usuário autorizado] --> FE[Frontend Web\nReact + TypeScript + Vite]
-  FE <-->|HTTPS / JSON| API[Backend\nFastAPI + Pydantic]
-  API --> AUTH[Autenticação e autorização]
-  API --> ESTOQUE[Serviços de produtos, estoque e correções]
-  API --> INT[Importações e webhooks]
-  API --> ML[Serviço de inferência ML]
-  ESTOQUE --> DB[(SQLite)]
-  INT --> DB
-  AUTH --> DB
-  DB --> DATA[Extração e preparação controlada de histórico]
-  DATA --> TRAIN[Treinamento e avaliação ML]
-  TRAIN --> ART[Artefato de modelo versionado]
-  ART --> ML
-  CI[Testes + GitHub Actions] -.-> FE
+  U[Usuário] --> FE[Frontend React + TypeScript]
+  FE <-->|HTTP / JSON| API[API FastAPI]
+  API --> AUTH[Autenticação e permissões]
+  API --> PROD[Produtos]
+  API --> STOCK[Movimentações e correções]
+  API --> IMP[Importações]
+  API --> WH[Webhooks]
+  API --> ALERT[Alertas]
+  API --> DB[(SQLite)]
+  API --> ML[Serviço de inferência]
+  ML --> MODEL[Artefatos de modelo e dados]
+  CI[GitHub Actions] -.-> FE
   CI -.-> API
-  CI -.-> TRAIN
+  CI -.-> TEST[Testes e auditorias]
 ```
 
-O frontend não acessa o banco de dados diretamente. A API valida todas as alterações de estoque e aplica transações no banco. O treinamento de ML é separado das rotas transacionais; a API só consome o modelo aprovado para inferência.
+O frontend não deve acessar SQLite diretamente. Regras transacionais e validações de autorização pertencem ao backend. O módulo ML deve permanecer separado das operações transacionais de estoque.
 
-## 3. Tecnologias propostas
+## 3. Camadas e responsabilidades
 
 | Camada | Tecnologia | Responsabilidade |
 |---|---|---|
-| Frontend | React, TypeScript, Vite | Interface e comunicação com serviços |
-| Estilo/UI | Tailwind CSS, shadcn/ui, Recharts | Componentes, responsividade e gráficos |
-| Backend | Python, FastAPI, Pydantic | API REST, validação, regras e segurança |
-| Banco | SQLite | Persistência transacional e rastreabilidade do MVP |
-| Dados/ML | pandas, scikit-learn | Preparação, baseline, treino e inferência |
-| Testes | pytest ou unittest, ferramentas frontend/E2E a definir | Unitários, integração e fluxos essenciais |
-| CI | GitHub Actions | Lint, testes e build automatizados |
-| Documentação | Markdown e evidências acadêmicas | Requisitos, arquitetura, testes e decisões |
+| Interface | React, TypeScript, Vite | Apresentação, interação e chamadas aos serviços frontend. |
+| API | FastAPI, Pydantic | Contratos HTTP, validação de entrada, autenticação e autorização. |
+| Serviços de negócio | Python | Regras de produtos, estoque, importação, alertas e integrações. |
+| Persistência | SQLite | Dados transacionais, usuários, produtos, movimentações e eventos. |
+| ML | Python | Preparação de dados, treinamento, avaliação e inferência, conforme o escopo do responsável pelo módulo. |
+| Qualidade | Pytest, Ruff, ESLint, TypeScript, GitHub Actions | Verificação automatizada e geração de evidências. |
 
-Identidade visual prevista para a interface web: preto, dourado e branco. A identidade visual não altera as responsabilidades técnicas das camadas.
+## 4. Módulos do backend
 
-## 4. Módulos funcionais
+- `app.auth`: login, usuários, tokens e permissões.
+- `app.products`: cadastro, consulta e atualização de produtos.
+- `app.stock`: movimentações, saldo e histórico.
+- `app.imports`: processamento de arquivos CSV/XLSX.
+- `app.webhooks`: autenticação e processamento idempotente de eventos.
+- `app.alerts`: estoque baixo e resumo de exceções.
+- `app.previsoes`: integração com a camada de inferência; depende dos contratos e artefatos do módulo ML.
+- `app.db`: configuração, conexão e inicialização do banco.
 
-1. **Gestão de usuários e permissões:** autenticação, papéis e proteção de rotas críticas.
-2. **Produtos e estoque:** cadastro, consulta, movimentações, histórico e RF-13 (correção auditável de lançamentos).
-3. **Automação e monitoramento:** importações CSV/XLSX, webhooks, deduplicação, alertas e sincronizações.
-4. **Análise e previsão:** dashboard e estimativa de demanda apoiada por dados históricos adequados.
-5. **Qualidade e entrega:** testes, rastreabilidade, documentação e integração contínua.
+## 5. Integração frontend/API
 
-Os módulos 1–4 oferecem funcionalidades; o módulo 5 é transversal.
+A integração está em evolução na branch de trabalho `feature/as05-integracao-api`. Foram compartilhados serviços frontend para comunicação HTTP, armazenamento de sessão/autenticação, produtos e movimentações. A integração de gerenciamento de usuários no frontend ainda estava pendente na última revisão conhecida.
 
-## 5. Dados e integridade
+A descrição acima não significa que toda tela esteja integrada. A validação final deve comparar cada tela com os serviços chamados e confirmar se não há persistência demonstrativa paralela.
 
-**Esquema inicial reaproveitável:** `produtos`, `estoque`, `movimentacoes_estoque`, `eventos_webhook`, `sincronizacoes`, conforme o projeto Mock_Estoque_API. Mudanças para usuários/permissões, referência de correção e usuário responsável precisarão de evolução controlada do modelo.
+## 6. Autenticação e segurança
 
-Regras essenciais:
+A API utiliza JWT para autenticação de usuários, hash de senha e autorização por papéis/permissões. O segredo JWT é fornecido por `AUTOSTOCK_JWT_SECRET`. Webhooks utilizam segredo próprio, `AUTOSTOCK_WEBHOOK_TOKEN`, independente do JWT.
 
-- SKU único, preços representados em centavos e quantidades não negativas.
-- Entradas, saídas e correções executadas transacionalmente.
-- Histórico de movimentações não editável/apagável pela aplicação.
-- Eventos externos identificados de modo idempotente.
-- Segredos não versionados; credenciais de usuário e integração tratadas separadamente.
-- Dados históricos adequados para treinamento: não confundir `SAIDA` indiscriminada com venda efetiva; separar ajustes, perdas, transferências e períodos sem observação.
+A autorização deve ser executada no backend; ocultar botões no frontend não constitui controle de acesso.
 
-### 5.1. Regra específica de correção (RF-13)
+## 7. Persistência e integridade
 
-Uma correção de entrada incorreta deve registrar uma **nova movimentação compensatória**, sem alterar a entrada original.
+SQLite é utilizado no MVP. As operações que alteram saldo devem utilizar os serviços centrais e transações. Importações e webhooks devem preservar integridade, tratar duplicidades e evitar gravações parciais.
 
-**Diferença = quantidade correta da entrada − quantidade originalmente registrada.** O delta é aplicado ao **saldo atual**, mesmo que outras movimentações tenham ocorrido depois. Exemplo: entrada registrada de 15, saída posterior de 3 (saldo atual 12), entrada deveria ter sido 10; delta = −5; saldo resultante = 7. A correção não deve permitir saldo negativo e precisa registrar quem corrigiu, quando, por quê e a qual movimentação original se refere.
+O histórico deve permitir investigar movimentações. Correções de lançamentos devem preservar o registro original e criar evento compensatório, conforme o contrato RF-13 e sua implementação efetiva.
 
-O tipo atual `AJUSTE` da API antiga altera o saldo para um valor final. A reutilização para RF-13 requer uma regra explícita que calcule a compensação e registre o vínculo histórico; não se deve assumir que isso já exista na API anterior.
+## 8. Machine Learning
 
-## 6. Reaproveitamento dos sistemas existentes
+O módulo ML é mantido separadamente e possui responsabilidade de desenvolvimento própria. A API pode consumir serviços de inferência, mas isso não comprova que o modelo esteja treinado, validado em dados reais ou disponível em todos os ambientes.
 
-**Fonte:** https://github.com/IkaroGLT/Mock_Estoque_API
+Há evidência de execução local de uma inferência experimental com dados sintéticos: horizonte de sete dias, SKU-001 e total previsto de 9,13 unidades, identificada por `demand-v1-fd6bc337`. Esse exemplo não é métrica de acurácia, não comprova generalização e não deve ser apresentado como previsão operacional validada. Arquivos de dados/modelos locais ignorados pelo Git não são automaticamente reproduzidos no CI.
 
-| Origem | Proposta no AutoStock |
-|---|---|
-| `schema.sql` | Referência do esquema e restrições, com migrações futuras controladas |
-| `init_db.py` | Referência para inicialização e integridade do banco |
-| `app.py` | Extrair progressivamente serviços e contratos da API |
-| `webhook_routes.py` | Adaptar processamento e idempotência de webhooks |
-| `integracao_routes.py` | Adaptar contratos de sincronização |
-| `auditoria_estoque.py` | Aproveitar verificações de integridade |
-| `tests/` | Reutilizar testes válidos e ampliar cobertura |
-| `.github/workflows/tests.yml` | Referência para futura pipeline do novo repositório |
+## 9. CI e qualidade
 
-Outra referência: https://github.com/IkaroGLT/fabrica-software-controle-estoque — fluxos visuais de cadastro, entradas, saídas, dashboard e consulta. Ambos os repositórios originais devem permanecer inalterados.
+O workflow da AS-10 executa verificações de backend, frontend, cobertura e segurança. A execução 46639696233 não concluiu o job backend porque o Ruff encontrou E402 no arquivo de integração de previsões. A etapa de testes não foi alcançada, razão pela qual o artefato de cobertura não foi produzido nessa execução.
 
-## 7. Escopo da primeira versão (MVP)
+A análise de dependências `pip-audit` e o bloqueio Bandit para achados de alta severidade passaram naquela execução. A geração do relatório Bandit retornou código diferente de zero por achados de baixa/média severidade, embora a etapa estivesse configurada para tolerar a falha. As correções de configuração devem ser validadas em nova execução.
 
-**Incluído:** autenticação e permissões, cadastro/consulta/edição de produtos, entrada e saída, correção auditável, histórico, dashboard, alertas de estoque, importação CSV/XLSX, webhooks simulados e deduplicação, previsão de demanda com avaliação explícita de suas limitações, testes e documentação.
+## 10. Limitações e decisões pendentes
 
-**Fora do escopo inicial:** integração em produção com ERP ou e-commerce de terceiros; processamento de pagamentos; múltiplos depósitos com transferência automática; operação offline com sincronização bidirecional; aplicativo nativo; garantia de previsão acurada sem histórico suficiente; eliminação total de inventário físico.
+- Confirmar a integração final de cada tela frontend.
+- Concluir gestão de usuários no frontend.
+- Definir escopo de cobertura dos serviços centrais.
+- Obter execução integral aprovada do workflow.
+- Medir desempenho com ambiente, carga e resultados reproduzíveis.
+- Executar fluxos E2E reais.
+- Formalizar artefatos ML reproduzíveis e relatório experimental com métricas verificadas.
+- Revisar e aprovar arquitetura e contratos com a equipe.
 
-## 7.1. Documentos de decisão complementar
+## 11. Referências
 
-- **Matriz de permissões:** [`matriz-permissoes.md`](matriz-permissoes.md). Define direitos de Administrador, Operador e token de integração; a proteção é sempre executada no backend.
-- **Contrato técnico RF-13:** [`contrato-rf13.md`](contrato-rf13.md). Define a correção de entradas manuais, prévia, confirmação, auditoria, idempotência, concorrência e respostas HTTP.
-
-Esses documentos representam **decisões arquiteturais propostas**, sujeitas à revisão da equipe antes da aprovação no Pull Request da AS-01. A implementação de endpoints e tabelas ocorre nas Issues correspondentes, não nesta etapa documental.
-
-## 8. Dependências e decisões pendentes
-
-- **AS-01:** aprovar requisitos, contratos principais e escopo.
-- **AS-02:** organizar estrutura e inicializar frontend/backend, preservando originais.
-- **AS-03:** desenhar credenciais e papéis, inclusive permissão para RF-13.
-- **AS-04/05:** interface e API do RF-13, com contrato validado.
-- **AS-07/08:** confirmar disponibilidade e qualidade da série histórica de demanda antes de comprometer o resultado preditivo.
-- **AS-09/10:** cobertura, testes e CI.
-- **AS-11/12:** evidências e entrega acadêmica.
-
-## 9. Registro de aprovação
-
-- [ ] Arquitetura revisada pela equipe.
-- [ ] Requisitos e limites do MVP aprovados.
-- [ ] Dependências comunicadas aos responsáveis.
-- [ ] Aprovação registrada na AS-01, com data e responsável.
+- [`requisitos.md`](requisitos.md)
+- [`matriz-permissoes.md`](matriz-permissoes.md)
+- [`contrato-rf13.md`](contrato-rf13.md)
+- [`academico/estrategia-testes.md`](academico/estrategia-testes.md)
+- [`academico/qualidade-iso25010.md`](academico/qualidade-iso25010.md)
