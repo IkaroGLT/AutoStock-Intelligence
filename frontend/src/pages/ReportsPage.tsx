@@ -1,7 +1,23 @@
-import { Boxes, Download, Package, Sparkles, TrendingUp } from "lucide-react";
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+
+import {
+  Boxes,
+  Download,
+  Package,
+  TrendingUp,
+} from "lucide-react";
+import {
+  CartesianGrid,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+
 import type { Product } from "../types/inventory";
 import { PageHeader, Stat } from "../components/common";
+import { ForecastPanel } from "../components/ForecastPanel";
 import { money } from "../lib/format";
 
 export function ReportsPage({
@@ -13,10 +29,37 @@ export function ReportsPage({
   totalUnits: number;
   stockValue: number;
 }) {
-  const data = products.slice(0, 6).map((p: Product) => ({
-    name: p.name.length > 16 ? p.name.slice(0, 16) + "…" : p.name,
-    units: p.stock,
+  const data = products.slice(0, 6).map((product) => ({
+    name:
+      product.name.length > 16
+        ? `${product.name.slice(0, 16)}…`
+        : product.name,
+    units: product.stock,
   }));
+
+  function exportarCSV() {
+    const csv = [
+      "Produto,SKU,Estoque,Mínimo,Preço",
+      ...products.map(
+        (product) =>
+          `"${product.name.replace(/"/g, '""')}","${product.sku.replace(/"/g, '""')}",${product.stock},${product.minimum},${product.price}`,
+      ),
+    ].join("\n");
+
+    const blob = new Blob(["\uFEFF", csv], {
+      type: "text/csv;charset=utf-8;",
+    });
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = "autostock-relatorio.csv";
+    link.click();
+
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <>
       <PageHeader
@@ -26,27 +69,14 @@ export function ReportsPage({
         action={
           <button
             className="btn btn-outline"
-            onClick={() => {
-              const csv = [
-                "Produto,SKU,Estoque,Mínimo,Preço",
-                ...products.map(
-                  (p: Product) =>
-                    `${p.name},${p.sku},${p.stock},${p.minimum},${p.price}`,
-                ),
-              ].join("\\n");
-              const a = document.createElement("a");
-              a.href = URL.createObjectURL(
-                new Blob([csv], { type: "text/csv" }),
-              );
-              a.download = "autostock-relatorio.csv";
-              a.click();
-              URL.revokeObjectURL(a.href);
-            }}
+            onClick={exportarCSV}
           >
-            <Download size={16} /> Exportar CSV
+            <Download size={16} />
+            Exportar CSV
           </button>
         }
       />
+
       <div className="mini-stats">
         <Stat
           icon={<Boxes />}
@@ -55,6 +85,7 @@ export function ReportsPage({
           trend="Consolidado"
           positive
         />
+
         <Stat
           icon={<TrendingUp />}
           label="Valor estimado"
@@ -62,6 +93,7 @@ export function ReportsPage({
           trend="Valor de referência"
           positive
         />
+
         <Stat
           icon={<Package />}
           label="Produtos cadastrados"
@@ -70,17 +102,32 @@ export function ReportsPage({
           positive
         />
       </div>
+
       <div className="report-grid">
         <section className="panel">
           <div className="panel-heading">
             <h3>Unidades por produto</h3>
           </div>
+
           <div className="chart-wrap">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={data}>
-                <CartesianGrid stroke="#303136" strokeDasharray="3 4" />
-                <XAxis dataKey="name" stroke="#85868c" fontSize={10} />
-                <YAxis stroke="#85868c" fontSize={11} />
+                <CartesianGrid
+                  stroke="#303136"
+                  strokeDasharray="3 4"
+                />
+
+                <XAxis
+                  dataKey="name"
+                  stroke="#85868c"
+                  fontSize={10}
+                />
+
+                <YAxis
+                  stroke="#85868c"
+                  fontSize={11}
+                />
+
                 <Tooltip
                   contentStyle={{
                     background: "#202124",
@@ -88,6 +135,7 @@ export function ReportsPage({
                     borderRadius: 10,
                   }}
                 />
+
                 <Line
                   type="monotone"
                   dataKey="units"
@@ -98,16 +146,9 @@ export function ReportsPage({
             </ResponsiveContainer>
           </div>
         </section>
-        <section className="panel forecast-panel">
-          <Sparkles size={23} className="gold-icon" />
-          <h3>Previsão de demanda</h3>
-          <p className="muted">
-            Área reservada para os indicadores preditivos de demanda que serão
-            desenvolvidos na AS-08.
-          </p>
-          <span className="status-pill pending">Em planejamento</span>
-        </section>
       </div>
+
+      <ForecastPanel />
     </>
   );
 }
