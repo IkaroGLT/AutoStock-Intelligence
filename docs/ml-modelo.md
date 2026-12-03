@@ -1,80 +1,102 @@
 # AS-08 — Modelo de previsão de demanda, API e dashboard
 
 ## 1. Algoritmos comparados
-Regressão Linear, Random Forest e HistGradientBoosting, todos sobre os mesmos atributos temporais e contra o
-baseline da AS-07. Previsão **recursiva** (cada dia previsto alimenta o seguinte) com valores limitados a ≥ 0; a
-mesma função é usada na avaliação e na API, então o desempenho medido é o entregue.
+
+Regressão Linear, Random Forest e HistGradientBoosting foram avaliados sobre os mesmos atributos temporais e comparados ao baseline definido na AS-07.
+
+A previsão é **recursiva**: cada dia previsto alimenta o cálculo do dia seguinte. As quantidades previstas são limitadas a valores não negativos.
+
+A avaliação utiliza o mesmo fluxo de previsão empregado pela inferência.
 
 ## 2. Treinamento e seleção
-1. Treino, validação e teste cronológicos.
-2. Candidatos treinados **só no treino**; escolha pelo menor WAPE na **validação** (janelas de 7 dias).
-3. Modelo escolhido reajustado em treino+validação e medido no **teste** (nunca usado para escolher nada).
-4. Registro de parâmetros, semente, divisão, métricas, ambiente e versão (`demand-v1-<hash dos dados>`).
 
-Resultados completos: `docs/ml-avaliacao.md` (gerado por `py -m ml.training.train --report docs/ml-avaliacao.md`).
+1. Os dados são separados cronologicamente em treino, validação e teste.
+2. Os candidatos são treinados somente no conjunto de treino.
+3. A seleção utiliza o menor WAPE na validação, em janelas de sete dias.
+4. O modelo selecionado é reajustado com treino + validação e avaliado uma única vez no conjunto de teste.
+5. Parâmetros, semente, divisão, métricas, ambiente e versão são registrados nos metadados.
 
-**Resumo (dados sintéticos):** HistGradientBoosting — WAPE diário 25,1% no teste contra 29,2% do baseline
-(média móvel de 28 dias); MAE 2,34 contra 2,73. **No total acumulado de 7 dias o resultado é praticamente empate**
-(10,2% contra 10,0%): o ganho está na previsão dia a dia, não no total semanal. Com dados reais os números mudarão.
+O modelo selecionado foi **HistGradientBoosting** (`hist_gradient_boosting`), com versão `demand-v1-fd6bc337`, semente 42 e horizonte avaliado de sete dias. O treinamento foi registrado em 2026-12-01.
+
+Resultados completos: `docs/ml-avaliacao.md`.
+
+### Resultado final no teste
+
+| Métrica                           | HistGradientBoosting | Baseline: média móvel 28 dias |
+| --------------------------------- | -------------------: | ----------------------------: |
+| MAE                               |                2,381 |                         2,810 |
+| WAPE diário                       |            **25,6%** |                         30,3% |
+| Viés                              |                -0,2% |          aproximadamente 0,0% |
+| WAPE do total acumulado de 7 dias |                 9,7% |                         10,3% |
+
+Na validação, o HistGradientBoosting obteve WAPE de 23,2%, enquanto o melhor baseline obteve 28,1%. O modelo foi selecionado com base na validação e superou o baseline também no teste desta execução.
+
+**Interpretação:** o resultado indica melhora experimental nas métricas avaliadas com o dataset sintético. Não comprova desempenho equivalente com dados reais nem deve ser apresentado como garantia de acurácia operacional.
 
 ## 3. Endpoint
-`GET /previsoes/{produto_id}?dias=7` — autenticado. `dias` entre 1 e 14 (padrão 7; acima de 7 há aviso).
-`GET /previsoes` lista os produtos com previsão disponível.
 
-Resposta (200): `produto_id`, `horizonte_dias`, `previsoes[{data, quantidade_estimada}]`, `total_estimado`,
-`versao_modelo`, `algoritmo`, `gerado_em`, `ultima_data_historico`, `dados_sinteticos`, `avisos`,
-`historico` (últimos 30 dias), `reposicao`.
+- `GET /previsoes/{produto_id}?dias=7` — consulta a previsão de um produto, com autenticação.
+- `GET /previsoes` — lista produtos com previsão disponível.
 
-| Status | `codigo` | Quando |
-|---|---|---|
-| 401 | (da AS-03) | sem autenticação |
-| 404 | `PRODUTO_NAO_ENCONTRADO` | produto inexistente |
-| 422 | `HISTORICO_INSUFICIENTE` | menos de 28 dias de histórico ou menos de 5 dias com venda |
-| 422 | (validação) | `dias` fora de 1–14 |
-| 503 | `MODELO_INDISPONIVEL` | modelo não treinado/incompatível |
-| 503 | `FONTE_DE_DADOS_INDISPONIVEL` | CSV/banco ausente ou com esquema incompatível |
-| 500 | `FALHA_INFERENCIA` | erro na inferência (mensagem genérica, sem detalhes internos) |
+O parâmetro `dias` aceita valores entre 1 e 14, com padrão 7. Horizontes superiores a sete dias devem ser apresentados com aviso, pois a avaliação experimental foi realizada para sete dias.
 
-Nunca são retornadas quantidades negativas.
+Resposta de sucesso: `produto_id`, `horizonte_dias`, `previsoes[{data, quantidade_estimada}]`, `total_estimado`, `versao_modelo`, `algoritmo`, `gerado_em`, `ultima_data_historico`, `dados_sinteticos`, `avisos`, `historico` (últimos 30 dias) e `reposicao`.
+
+| Status | Código                        | Quando                                                     |
+| ------ | ----------------------------- | ---------------------------------------------------------- |
+| 401    | Da autenticação               | Sem autenticação                                           |
+| 404    | `PRODUTO_NAO_ENCONTRADO`      | Produto inexistente                                        |
+| 422    | `HISTORICO_INSUFICIENTE`      | Menos de 28 dias de histórico ou menos de 5 dias com venda |
+| 422    | Validação                     | Parâmetro `dias` fora do intervalo 1–14                    |
+| 503    | `MODELO_INDISPONIVEL`         | Modelo ausente ou incompatível                             |
+| 503    | `FONTE_DE_DADOS_INDISPONIVEL` | Fonte ausente ou com esquema incompatível                  |
+| 500    | `FALHA_INFERENCIA`            | Falha genérica durante a inferência                        |
+
+A inferência não deve retornar quantidades negativas.
 
 ## 4. Apoio à reposição
-Compara estoque atual, demanda prevista no horizonte e estoque mínimo: `OK`, `ATENCAO` (projetado abaixo do mínimo),
-`REPOR` (ruptura prevista) ou `INDISPONIVEL`. É apoio à decisão: **não há compra automática**. Limitações sempre
-informadas: sem prazo de reposição do fornecedor e sem estoque de segurança.
+
+A resposta compara estoque atual, demanda prevista no horizonte e estoque mínimo, classificando a situação como:
+
+- `OK`: estoque projetado suficiente;
+- `ATENCAO`: estoque projetado abaixo do mínimo;
+- `REPOR`: ruptura prevista;
+- `INDISPONIVEL`: não há dados suficientes para avaliar.
+
+A funcionalidade é apoio à decisão: **não realiza compras nem movimentações automaticamente**. Não considera prazo de reposição do fornecedor nem estoque de segurança.
 
 ## 5. Dashboard
-`frontend/src/features/previsoes/`: histórico (30 dias) + previsão no mesmo gráfico (SVG, sem dependências novas),
-total estimado, data de geração, versão do modelo, tabela diária, reposição e avisos. Previsões são rotuladas como
-estimativas; dados sintéticos geram faixa de aviso; histórico insuficiente e indisponibilidade têm mensagens próprias.
 
-## 6. Integração (passo a passo)
-1. **Dependências:** acrescente o conteúdo de `ml/requirements.txt` a `backend/requirements.txt` (e `httpx`, se ainda
-   não existir, para os testes HTTP).
-2. **Treinar:** `py -m ml.preprocessing.build_dataset` e `py -m ml.training.train` (na raiz do repositório).
-3. **Registrar o router** em `backend/app/main.py`:
-   ```python
-   from app.previsoes import create_router
-   app.include_router(create_router(auth_dependency=<dependência de autenticação da AS-03>))
-   ```
-   Sem a AS-03, `create_router(allow_anonymous=True)` serve apenas para desenvolvimento local. Por padrão o
-   router **recusa ser criado sem autenticação**.
-4. **Fonte de dados:** padrão `AUTOSTOCK_FORECAST_SOURCE=csv` (dataset sintético). Para ler o SQLite
-   (`AUTOSTOCK_FORECAST_SOURCE=sqlite`), **confira `SqliteMapping` em `backend/app/previsoes/providers.py`**:
-   nomes de tabelas/colunas foram assumidos (a leitura do esquema real não foi possível) e devem ser ajustados.
-5. **Frontend:** renderize `<PrevisoesPage api={{ getToken }} />` em uma rota/aba do dashboard, passando a função que
-   devolve o token da sessão (padrão: `localStorage["autostock_token"]`). Defina `VITE_API_URL` se a API não estiver em
-   `http://127.0.0.1:8000`. A API precisa liberar CORS para a origem do Vite (`http://localhost:5173`).
-6. **Testes:** ver `ml/README.md`; backend: `python -m pytest -q` em `backend`.
+A interface de previsões apresenta histórico recente e previsão no mesmo gráfico, total estimado, data de geração, versão do modelo, tabela diária, situação de reposição e avisos.
+
+As previsões são identificadas como estimativas. Quando os dados são sintéticos, a interface deve deixar essa natureza explícita. Histórico insuficiente e indisponibilidade do modelo possuem mensagens próprias.
+
+## 6. Configuração e integração
+
+A integração utiliza o backend FastAPI e o frontend React do projeto. Para reproduzir o treinamento a partir da raiz do repositório:
+
+```bash
+py -m ml.preprocessing.build_dataset
+py -m ml.training.train --report docs/ml-avaliacao.md
+```
+
+A fonte padrão documentada é `AUTOSTOCK_FORECAST_SOURCE=csv`, utilizando o dataset preparado pelo módulo ML. A opção SQLite (`sqlite`) depende de mapeamento compatível com o esquema efetivo do banco em `backend/app/previsoes/providers.py`.
+
+A API deve permanecer autenticada nas rotas de previsão. A configuração de CORS deve permitir a origem utilizada pelo frontend local.
 
 ## 7. Testes
-- `ml/tests`: limpeza, atributos, vazamento, divisão, métricas, baselines, avaliação, treino reproduzível, serviço
-  (formato, horizonte, histórico insuficiente, falha de inferência, não negativos, modelo ausente/corrompido), reposição.
-- `backend/tests/test_previsoes_service.py`: provedores CSV/SQLite, contrato de resposta, produto inexistente.
-- `backend/tests/test_previsoes_api.py`: endpoint HTTP (autenticação, formato, `dias`, 404, 422, 500, 503).
-- `frontend/tests/previsoes.test.tsx` (opcional): API client, geometria do gráfico e renderização dos componentes.
+
+O módulo ML possui testes para limpeza, atributos, prevenção de vazamento, divisão temporal, métricas, baselines, avaliação, reprodutibilidade do treino, serviço de inferência, histórico insuficiente, falhas, valores não negativos, modelo ausente/corrompido e apoio à reposição.
+
+Também existem testes de integração no backend para provedores, contrato de resposta e endpoints de previsão.
+
+A execução compartilhada mais recente do conjunto de testes ML reportou 52 testes aprovados.
 
 ## 8. Limitações
-- Dados sintéticos: não há garantia de desempenho em dados reais.
-- Previsão recursiva: o erro cresce com o horizonte; acima de 7 dias não foi avaliado.
-- Sem variáveis externas (preço, promoção, feriados); demanda censurada por ruptura não tratada.
-- A previsão é uma estimativa, não uma garantia de venda.
+
+- Os dados utilizados são sintéticos; não há garantia de desempenho em vendas reais.
+- A previsão recursiva pode acumular erro ao longo do horizonte.
+- O desempenho foi avaliado para sete dias; resultados para horizontes maiores não estão validados por esse experimento.
+- Não são consideradas variáveis externas como preço, promoção, feriados ou clima.
+- Rupturas de estoque podem fazer a demanda observada subestimar a demanda real.
+- A previsão é uma estimativa, não uma garantia de venda ou disponibilidade.

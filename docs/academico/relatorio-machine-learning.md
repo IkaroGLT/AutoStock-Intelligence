@@ -1,106 +1,134 @@
-# Relatório Experimental — Machine Learning no AutoStock Intelligence
+﻿# RelatÃ³rio Experimental â€” Machine Learning no AutoStock Intelligence
 
-**Projeto:** AutoStock Intelligence  
-**Issue relacionada:** AS-11 (documentação); desenvolvimento técnico nas AS-07/AS-08  
-**Atualização:** 01/12/2026  
-**Status:** estrutura de relatório; resultados experimentais completos dependem do responsável pelo módulo ML.
+**Projeto:** AutoStock Intelligence
+**Issues relacionadas:** AS-07 (preparaÃ§Ã£o de dados e baseline) e AS-08 (modelo e integraÃ§Ã£o)
+**AtualizaÃ§Ã£o:** 03/12/2026
+**Status:** experimento de previsÃ£o treinado e avaliado com dados sintÃ©ticos; validaÃ§Ã£o com vendas reais ainda pendente.
 
 ## 1. Objetivo
 
-Documentar a investigação de métodos de previsão de demanda e sua possível utilização como apoio ao planejamento de reposição. O relatório deve distinguir dados sintéticos de dados reais e não apresentar métricas não verificadas.
+Investigar mÃ©todos de previsÃ£o de demanda e sua utilizaÃ§Ã£o como apoio ao planejamento de reposiÃ§Ã£o de estoque. O experimento compara algoritmos de Machine Learning a um baseline, utilizando separaÃ§Ã£o temporal para avaliar o desempenho em dados posteriores aos utilizados no treinamento.
 
-## 2. Responsabilidade e escopo
+O relatÃ³rio distingue resultados experimentais com dados sintÃ©ticos de evidÃªncias que somente poderiam ser obtidas com dados reais da operaÃ§Ã£o.
 
-O módulo `ml/` possui desenvolvimento próprio e é mantido por outro integrante da equipe. Esta documentação não altera código de preparação, treinamento, avaliação, modelos ou inferência. Os resultados técnicos finais devem ser fornecidos e revisados pelo responsável pelo módulo.
+## 2. Dados utilizados
 
-## 3. Dados
+O conjunto foi gerado por `ml/preprocessing/synthetic.py`, com semente fixa 42. Portanto, **os dados sÃ£o sintÃ©ticos e nÃ£o representam vendas reais**.
 
-A documentação final deve informar:
-- fonte e autorização de uso;
-- natureza real ou sintética;
-- período coberto;
-- quantidade de registros e produtos;
-- granularidade temporal;
-- tratamento de ausências, duplicidades e valores extremos;
-- distinção entre vendas, ajustes, perdas e outras saídas;
-- limitações de representatividade.
+| CaracterÃ­stica                      |               Resultado |
+| ----------------------------------- | ----------------------: |
+| Produtos (SKU)                      |                      20 |
+| PerÃ­odo                             | 01/12/2024 a 30/11/2026 |
+| Linhas brutas de movimentaÃ§Ã£o       |                  29.450 |
+| Vendas vÃ¡lidas apÃ³s limpeza         |                  26.466 |
+| Registros de demanda diÃ¡ria         |                  14.596 |
+| Dias sem venda preenchidos com zero |                     732 |
+| Demanda total                       |        147.225 unidades |
 
-**Evidência atualmente compartilhada:** há dados sintéticos utilizados em experimentos locais. Arquivos de dados e artefatos locais ignorados pelo Git não estão automaticamente disponíveis em runners do GitHub Actions.
+Somente movimentaÃ§Ãµes classificadas como `VENDA` compÃµem a demanda. Entradas, ajustes, perdas e transferÃªncias sÃ£o tratados separadamente.
 
-## 4. Preparação e metodologia
+Na limpeza, foram removidas 283 duplicidades, 1.829 movimentaÃ§Ãµes que nÃ£o eram vendas, 529 registros cancelados/invÃ¡lidos, 79 registros sem SKU, 53 com data invÃ¡lida, 79 com quantidade ausente ou nÃ£o numÃ©rica e 132 com quantidade menor ou igual a zero.
 
-O responsável pelo módulo deve descrever:
-1. limpeza e transformação;
-2. agregação temporal;
-3. engenharia de atributos;
-4. separação temporal de treino e teste;
-5. baseline;
-6. algoritmos avaliados;
-7. estratégia de validação;
-8. prevenção de vazamento de dados.
+O relatÃ³rio de qualidade confirmou o balanÃ§o:
 
-Não preencher parâmetros ou resultados sem relatório experimental correspondente.
+29.450 linhas brutas = 2.984 removidas + 26.466 vendas vÃ¡lidas.
 
-## 5. Exemplo de inferência local
+Outros 313 outliers foram sinalizados, nÃ£o removidos.
 
-Foi compartilhado um resultado experimental local identificado como `demand-v1-fd6bc337`, para `SKU-001`, com horizonte de sete dias e total previsto de 9,13 unidades, utilizando dados sintéticos.
+## 3. PreparaÃ§Ã£o e metodologia
 
-Esse resultado é apenas uma demonstração de execução. Não é métrica de acurácia, não comprova generalização, não valida desempenho em dados reais e não deve ser utilizado como recomendação operacional sem avaliação adicional.
+A sÃ©rie foi agregada em frequÃªncia diÃ¡ria. Foram utilizados os atributos `lag_1`, `lag_7`, `lag_14`, mÃ©dias mÃ³veis de 7 e 28 dias, dia da semana, componentes sazonais do mÃªs e dia do mÃªs.
 
-## 6. Métricas que devem ser apresentadas
+Os atributos utilizam somente informaÃ§Ãµes anteriores ao dia previsto. A divisÃ£o dos dados respeitou a ordem cronolÃ³gica, sem embaralhamento:
 
-O relatório final deve incluir, quando aplicáveis:
-- MAE;
-- RMSE;
-- MAPE ou sMAPE, com tratamento explícito de valores zero;
-- comparação com baseline;
-- resultados por produto ou grupo;
-- período de treino e teste;
-- intervalo de previsão e horizonte;
-- análise de resíduos e limitações.
+| Conjunto  | Intervalo                      | Registros |
+| --------- | ------------------------------ | --------: |
+| Treino    | 01/12/2024 a 24/04/2026        |     9.636 |
+| ValidaÃ§Ã£o | apÃ³s 24/04/2026 atÃ© 12/08/2026 |     2.200 |
+| Teste     | apÃ³s 12/08/2026 atÃ© 30/11/2026 |     2.200 |
 
-Nenhuma dessas métricas é declarada neste documento porque não foi fornecida evidência consolidada nesta atualização.
+Foram comparados RegressÃ£o Linear, Random Forest e HistGradientBoosting. Cinco baselines foram avaliados; a mÃ©dia mÃ³vel de 28 dias foi selecionada como baseline por apresentar o menor WAPE na validaÃ§Ã£o.
 
-## 7. Integração com a API
+Os candidatos foram treinados no conjunto de treino e selecionados pela validaÃ§Ã£o. O modelo escolhido foi reajustado com treino e validaÃ§Ã£o e avaliado no conjunto de teste, que nÃ£o foi utilizado para seleÃ§Ã£o.
 
-A integração deve documentar:
-- contrato de entrada e saída;
-- validação de SKU/horizonte;
-- comportamento quando modelo ou dados não existem;
-- timeout e tratamento de falhas;
-- versão do modelo;
-- reprodução da inferência;
-- proteção para não bloquear operações transacionais de estoque.
+## 4. Modelo selecionado
 
-A presença de código em `app.previsoes` não comprova, por si só, disponibilidade de artefatos em todos os ambientes.
+O modelo selecionado foi **HistGradientBoosting** (`hist_gradient_boosting`).
 
-## 8. Reprodutibilidade
+| InformaÃ§Ã£o                     | Valor                |
+| ------------------------------ | -------------------- |
+| VersÃ£o                         | `demand-v1-fd6bc337` |
+| Data de treinamento registrada | 01/12/2026           |
+| Semente                        | 42                   |
+| Horizonte avaliado             | 7 dias               |
+| Python                         | 3.14.6               |
+| scikit-learn                   | 1.9.1                |
+| pandas                         | 3.1.2                |
+| NumPy                          | 2.5.5                |
 
-Para tornar o experimento reproduzível, registrar dependências, versão do Python, comando de preparação/treino, configuração, sementes aleatórias quando aplicáveis, localização dos dados, hash/versão do dataset e do artefato. Não versionar dados sensíveis ou artefatos sem autorização do responsável.
+Na validaÃ§Ã£o, o HistGradientBoosting obteve WAPE de 23,2%, inferior aos 23,4% do Random Forest e 24,3% da RegressÃ£o Linear. O baseline selecionado obteve WAPE de 28,1% na validaÃ§Ã£o.
 
-## 9. Limitações
+## 5. Resultados no conjunto de teste
 
-- Dados sintéticos não representam necessariamente o comportamento real de vendas.
-- Saídas de estoque podem incluir perdas, ajustes e transferências, não apenas vendas.
-- Séries curtas ou incompletas limitam a confiabilidade.
-- Uma previsão é estimativa e não garantia de disponibilidade.
-- O resultado local citado não permite inferir acurácia.
+| MÃ©trica                           | HistGradientBoosting | Baseline: mÃ©dia mÃ³vel 28 dias |
+| --------------------------------- | -------------------: | ----------------------------: |
+| MAE                               |                2,381 |                         2,810 |
+| WAPE diÃ¡rio                       |            **25,6%** |                         30,3% |
+| ViÃ©s                              |                -0,2% |          aproximadamente 0,0% |
+| WAPE do total acumulado de 7 dias |                 9,7% |                         10,3% |
 
-## 10. Conclusão provisória
+O WAPE diÃ¡rio do modelo foi aproximadamente 4,7 pontos percentuais menor que o do baseline. O WAPE do total acumulado de sete dias tambÃ©m foi menor no modelo, com diferenÃ§a de 0,6 ponto percentual.
 
-O projeto possui uma linha experimental de previsão e uma integração técnica em evolução. A conclusão acadêmica sobre desempenho do modelo depende do relatório do responsável por ML, com dados, metodologia, baseline, métricas e limitações efetivamente verificadas.
+Esses resultados indicam que, **nesta execuÃ§Ã£o experimental com dados sintÃ©ticos**, o modelo superou o baseline nas mÃ©tricas apresentadas. NÃ£o demonstram que o mesmo desempenho serÃ¡ obtido com vendas reais, nem comprovam generalizaÃ§Ã£o para outros contextos operacionais.
 
-## 11. Campos obrigatórios para a versão final
+## 6. VerificaÃ§Ãµes de vazamento temporal
 
-| Item | Informação a preencher pelo responsável ML |
-|---|---|
-| Dataset e origem | Pendente |
-| Natureza (real/sintético) | Dados sintéticos usados em experimento local; confirmar conjunto final |
-| Período e registros | Pendente |
-| Baseline | Pendente |
-| Algoritmos avaliados | Pendente |
-| Separação temporal | Pendente |
-| MAE/RMSE/MAPE ou métrica escolhida | Pendente |
-| Modelo selecionado e justificativa | Pendente |
-| Artefato reproduzível | Pendente |
-| Limitações e ameaças à validade | Pendente |
+As verificaÃ§Ãµes registradas nos metadados do modelo foram aprovadas:
+
+- treino termina antes da validaÃ§Ã£o: OK;
+- validaÃ§Ã£o termina antes do teste: OK;
+- conjuntos nÃ£o vazios: OK;
+- atributos utilizam somente informaÃ§Ãµes passadas: OK.
+
+O relatÃ³rio de avaliaÃ§Ã£o registra `todas_ok: true`.
+
+## 7. IntegraÃ§Ã£o e demonstraÃ§Ã£o
+
+O modelo possui integraÃ§Ã£o com o fluxo de previsÃ£o do AutoStock Intelligence. A API disponibiliza consulta de previsÃµes por produto e listagem de produtos com previsÃ£o disponÃ­vel. A resposta inclui horizonte, quantidades estimadas, versÃ£o do modelo, histÃ³rico e informaÃ§Ãµes de apoio Ã  reposiÃ§Ã£o.
+
+A funcionalidade de reposiÃ§Ã£o Ã© informativa e nÃ£o realiza compras ou movimentaÃ§Ãµes automaticamente. A previsÃ£o deve ser apresentada como estimativa e acompanhada de avisos sobre a natureza sintÃ©tica dos dados e eventuais limitaÃ§Ãµes do histÃ³rico.
+
+A existÃªncia da integraÃ§Ã£o no ambiente local nÃ£o significa que o artefato do modelo e os dados estejam automaticamente disponÃ­veis em todos os ambientes de execuÃ§Ã£o ou de CI.
+
+## 8. Testes e reprodutibilidade
+
+A execuÃ§Ã£o compartilhada mais recente do conjunto de testes ML reportou 52 testes aprovados. Os testes abrangem preparaÃ§Ã£o, atributos, vazamento, divisÃ£o temporal, mÃ©tricas, baselines, avaliaÃ§Ã£o, treinamento reproduzÃ­vel e inferÃªncia.
+
+A versÃ£o, o fingerprint dos dados, parÃ¢metros, semente, divisÃ£o temporal, mÃ©tricas e ambiente estÃ£o registrados em `ml/models/demand_model.json`.
+
+O relatÃ³rio experimental correspondente estÃ¡ em `docs/ml-avaliacao.md`.
+
+## 9. LimitaÃ§Ãµes e ameaÃ§as Ã  validade
+
+- **Dados sintÃ©ticos:** nÃ£o representam necessariamente a distribuiÃ§Ã£o e a dinÃ¢mica das vendas reais.
+- **Ruptura de estoque:** dias sem venda sÃ£o preenchidos com zero; uma ruptura pode ocultar demanda nÃ£o atendida.
+- **VariÃ¡veis externas:** preÃ§o, promoÃ§Ãµes, feriados e clima nÃ£o sÃ£o incluÃ­dos.
+- **PrevisÃ£o recursiva:** erros podem se acumular ao longo do horizonte.
+- **Horizonte:** a avaliaÃ§Ã£o apresentada cobre sete dias; nÃ£o valida automaticamente horizontes maiores.
+- **GeneralizaÃ§Ã£o:** Ã© necessÃ¡rio avaliar o modelo com histÃ³rico real, representativo e autorizado antes de atribuir desempenho operacional.
+
+## 10. ConclusÃ£o
+
+O projeto possui um fluxo experimental de preparaÃ§Ã£o de dados, comparaÃ§Ã£o com baseline, treinamento, avaliaÃ§Ã£o temporal e integraÃ§Ã£o de um modelo HistGradientBoosting.
+
+Na execuÃ§Ã£o documentada, o modelo apresentou WAPE diÃ¡rio de 25,6% no teste, contra 30,3% do baseline de mÃ©dia mÃ³vel de 28 dias.
+
+O resultado Ã© positivo dentro do experimento sintÃ©tico, mas nÃ£o comprova desempenho em vendas reais. A prÃ³xima validaÃ§Ã£o cientÃ­fica e operacional deve utilizar dados reais autorizados, repetir a avaliaÃ§Ã£o temporal e comparar os resultados com um baseline adequado Ã  operaÃ§Ã£o.
+
+## 11. EvidÃªncias de referÃªncia
+
+- `docs/ml-avaliacao.md`: mÃ©tricas, comparaÃ§Ã£o de baselines e candidatos, divisÃ£o temporal e verificaÃ§Ãµes de vazamento.
+- `ml/models/demand_model.json`: versÃ£o, fingerprint, parÃ¢metros, ambiente, mÃ©tricas e metadados do modelo.
+- `ml/data/relatorio_qualidade.json`: balanÃ§o e estatÃ­sticas da limpeza.
+- `ml/tests/`: testes automatizados do mÃ³dulo de Machine Learning.
+
