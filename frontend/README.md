@@ -1,75 +1,127 @@
-# React + TypeScript + Vite
+# AutoStock Intelligence — Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Aplicação web do AutoStock Intelligence, desenvolvida com React, TypeScript e Vite.
 
-Currently, two official plugins are available:
+O frontend oferece a interface de gerenciamento de produtos, estoque, relatórios, usuários e previsões de demanda, consumindo os serviços disponibilizados pela API FastAPI.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Tecnologias
 
-## React Compiler
+- React 19
+- TypeScript 6
+- Vite 8
+- Tailwind CSS 4
+- Base UI
+- Recharts
+- Lucide React
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Requisitos
 
-## Expanding the ESLint configuration
+Ambiente de referência:
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+- Node.js 26.12.1
+- npm 11.20.0
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+## Instalação
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+A partir da raiz do repositório:
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```powershell
+cd frontend
+npm ci
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+## Configuração
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+O endereço da API é configurado pela variável:
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```env
+VITE_API_BASE_URL=http://127.0.0.1:8000
 ```
+
+O arquivo `.env.example` contém o modelo dessa configuração.
+
+Para criar uma configuração local:
+
+```powershell
+Copy-Item .env.example .env.local
+```
+
+O arquivo `.env.local` é ignorado pelo Git.
+
+A variável `VITE_API_BASE_URL` é utilizada pelo Vite durante a execução e compilação do frontend.
+
+Não coloque senhas, tokens JWT ou segredos de integração em variáveis `VITE_*`, pois elas podem ser expostas no código entregue ao navegador.
+
+## Execução em desenvolvimento
+
+```powershell
+npm run dev
+```
+
+Endereço padrão:
+
+```text
+http://localhost:5173
+```
+
+A API backend deve estar em execução e acessível pelo endereço configurado em `VITE_API_BASE_URL`.
+
+## Scripts disponíveis
+
+| Comando           | Finalidade                                  |
+| ----------------- | ------------------------------------------- |
+| `npm run dev`     | Inicia o servidor de desenvolvimento        |
+| `npm run build`   | Executa verificação TypeScript e compilação |
+| `npm run lint`    | Executa análise estática ESLint             |
+| `npm run preview` | Executa uma prévia da compilação            |
+
+## Compilação
+
+Para validar a compilação:
+
+```powershell
+npm run build
+```
+
+Os arquivos gerados ficam na pasta:
+
+```text
+dist/
+```
+
+## Verificação de qualidade
+
+Execute:
+
+```powershell
+npm run lint
+npm run build
+```
+
+O projeto não possui atualmente um script `npm test` configurado.
+
+## Integração com o backend
+
+O frontend utiliza a API do AutoStock Intelligence.
+
+O backend disponibiliza o endpoint de saúde:
+
+```http
+GET /health
+```
+
+Documentação interativa da API:
+
+```text
+http://127.0.0.1:8000/docs
+```
+
+Para executar e configurar o backend, consulte:
+
+[`../docs/instalacao.md`](../docs/instalacao.md)
+
+## Observações
+
+- O backend precisa estar em execução para que as operações integradas funcionem.
+- A interface de importação de arquivos é demonstrativa nesta versão.
+- As previsões de demanda utilizam dados sintéticos e são indicativas.

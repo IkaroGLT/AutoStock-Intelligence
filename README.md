@@ -1,61 +1,289 @@
-# AutoStock Intelligence — Machine Learning
+# AutoStock Intelligence
 
-## Objetivo
+Sistema web de gerenciamento inteligente de estoque, desenvolvido para apoiar o controle de produtos, movimentações, acompanhamento de indicadores e previsão de demanda.
 
-Desenvolver, avaliar e disponibilizar modelos de previsão de demanda para apoiar o planejamento de estoque e a tomada de decisão sobre reposição.
+O projeto integra uma aplicação frontend em React e TypeScript, uma API backend em Python com FastAPI, banco de dados SQLite e um módulo de Machine Learning para previsão de demanda.
 
-O módulo ML é mantido separadamente das operações transacionais do backend FastAPI. A integração disponibiliza previsões à aplicação, sem executar compras ou movimentações de estoque automaticamente.
+## Objetivos
 
-## Organização
+- Gerenciar produtos e informações comerciais.
+- Controlar entradas, saídas e ajustes de estoque.
+- Manter histórico auditável das movimentações.
+- Gerenciar usuários e permissões de acesso.
+- Receber eventos de integrações externas por webhook.
+- Disponibilizar indicadores e relatórios operacionais.
+- Apoiar decisões de reposição por meio de previsões de demanda.
 
-- `data/`: conjuntos de dados e relatórios locais de qualidade.
-- `preprocessing/`: geração, limpeza, transformação e agregação dos dados.
-- `training/`: baselines, treinamento, avaliação e geração de relatórios.
-- `inference/`: carregamento do modelo e execução de previsões.
-- `models/`: metadados e artefatos do modelo treinado.
-- `tests/`: testes de preparação, atributos, avaliação, treinamento e inferência.
+As previsões são ferramentas de apoio à decisão. O sistema não realiza compras nem movimentações de estoque automaticamente.
 
-## Estado atual
+## Tecnologias utilizadas
 
-- **AS-02:** estrutura inicial do módulo preparada.
-- **AS-07:** preparação do dataset sintético, limpeza, engenharia de atributos, baselines e avaliação temporal implementadas.
-- **AS-08:** algoritmos candidatos avaliados; modelo `hist_gradient_boosting` treinado, registrado e integrado ao fluxo de previsão da aplicação.
+| Camada           | Tecnologias                         |
+| ---------------- | ----------------------------------- |
+| Frontend         | React, TypeScript, Vite             |
+| Interface        | Tailwind CSS, Base UI, Recharts     |
+| Backend          | Python, FastAPI, Uvicorn            |
+| Banco de dados   | SQLite                              |
+| Autenticação     | JWT, Argon2                         |
+| Machine Learning | Pandas, NumPy, Scikit-learn, Joblib |
+| Testes backend   | Pytest                              |
 
-Modelo registrado:
+## Estrutura do projeto
 
-- Algoritmo: `hist_gradient_boosting`.
-- Versão: `demand-v1-fd6bc337`.
-- Horizonte avaliado: 7 dias.
-- Natureza dos dados: sintética.
-- Produtos: 20.
-- Registros de demanda diária: 14.596.
-- Período: 2024-12-01 a 2026-11-30.
-
-No conjunto de teste, o modelo obteve WAPE de 25,6%, contra 30,3% do baseline de média móvel de 28 dias. O resultado é experimental e restrito aos dados sintéticos utilizados; não comprova desempenho equivalente com vendas reais.
-
-Consulte `docs/ml-avaliacao.md` para os resultados e detalhes metodológicos.
-
-## Reprodutibilidade
-
-A partir da raiz do repositório, os comandos principais são:
-
-```bash
-py -m ml.preprocessing.build_dataset
-py -m ml.training.train --report docs/ml-avaliacao.md
+```text
+AutoStock-Intelligence/
+├── .github/
+├── backend/
+│   ├── app/
+│   │   ├── alerts/
+│   │   ├── auth/
+│   │   ├── db/
+│   │   ├── imports/
+│   │   ├── previsoes/
+│   │   ├── products/
+│   │   ├── stock/
+│   │   ├── webhooks/
+│   │   └── main.py
+│   ├── tests/
+│   ├── requirements.txt
+│   └── .env.example
+├── docs/
+│   ├── academico/
+│   ├── arquitetura.md
+│   ├── instalacao.md
+│   ├── requisitos.md
+│   ├── ml-avaliacao.md
+│   ├── ml-dataset.md
+│   └── ml-modelo.md
+├── frontend/
+│   ├── public/
+│   ├── src/
+│   ├── package.json
+│   └── .env.example
+├── ml/
+│   ├── data/
+│   ├── preprocessing/
+│   ├── training/
+│   ├── inference/
+│   ├── models/
+│   └── tests/
+└── README.md
 ```
 
-A geração e o treinamento utilizam a semente 42. A versão, o fingerprint dos dados, a divisão temporal, os parâmetros e as métricas são registrados nos metadados do modelo em `ml/models/demand_model.json`.
+## Funcionalidades
 
-Para executar os testes do módulo, utilize o ambiente Python configurado para o projeto e execute:
+### Produtos
 
-```bash
+- Cadastro e edição de produtos.
+- Identificação por SKU e EAN.
+- Informações de categoria e preços.
+- Controle de situação dos produtos.
+
+### Estoque
+
+- Registro de entradas e saídas.
+- Controle de saldo disponível.
+- Configuração de estoque mínimo.
+- Histórico de movimentações.
+- Bloqueio de saídas superiores ao saldo disponível.
+- Correção auditável de movimentações, conforme RF-13.
+
+### Usuários e segurança
+
+- Autenticação por JWT.
+- Perfis ADMIN e OPERADOR.
+- Controle de permissões por operação.
+- Senhas armazenadas por hash.
+- Autenticação independente para integrações via webhook.
+
+### Relatórios e previsões
+
+- Indicadores de estoque.
+- Relatórios operacionais.
+- Visualização de previsões de demanda.
+- Recomendações indicativas de reposição.
+
+### Importações e integrações
+
+- API backend para importação de arquivos CSV e Excel.
+- Recebimento de eventos externos via webhook.
+- Controle de idempotência para evitar processamento duplicado.
+
+**Limitação conhecida:** a interface de importação de arquivos permanece demonstrativa nesta versão. A seleção de arquivo no frontend não representa o processamento real pelo backend.
+
+## Instalação
+
+O guia completo de instalação, configuração e execução está em:
+
+[`docs/instalacao.md`](docs/instalacao.md)
+
+Resumo do procedimento:
+
+1. Clonar o repositório.
+2. Criar e ativar o ambiente virtual Python.
+3. Instalar as dependências do backend.
+4. Configurar as variáveis de ambiente.
+5. Inicializar o banco SQLite.
+6. Criar o primeiro administrador.
+7. Instalar as dependências do frontend.
+8. Iniciar backend e frontend.
+
+### Requisitos de referência
+
+Ambiente utilizado durante o desenvolvimento:
+
+- Python 3.14.6
+- Node.js 26.12.1
+- npm 11.20.0
+
+As versões acima representam o ambiente de referência do projeto, não uma garantia de compatibilidade com todas as versões futuras.
+
+## Execução rápida
+
+### Backend
+
+No terminal:
+
+```powershell
+cd backend
+
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+
+python -m pip install -r requirements.txt
+```
+
+Configure as variáveis de ambiente conforme `docs/instalacao.md`.
+
+Inicialize o banco:
+
+```powershell
+python -m app.db.init_db
+```
+
+Crie o primeiro administrador:
+
+```powershell
+python -m app.auth.bootstrap_admin
+```
+
+Inicie a API:
+
+```powershell
+uvicorn app.main:app --reload
+```
+
+API local:
+
+```text
+http://127.0.0.1:8000
+```
+
+Documentação interativa:
+
+```text
+http://127.0.0.1:8000/docs
+```
+
+### Frontend
+
+Em outro terminal:
+
+```powershell
+cd frontend
+
+npm ci
+npm run dev
+```
+
+A aplicação estará disponível normalmente em:
+
+```text
+http://localhost:5173
+```
+
+## Testes e validações
+
+### Backend
+
+Na pasta `backend`, com o ambiente virtual ativado:
+
+```powershell
+python -m pytest
+```
+
+Para executar os testes com cobertura, caso o pacote `pytest-cov` esteja instalado:
+
+```powershell
+python -m pytest --cov=app --cov-report=term-missing
+```
+
+### Frontend
+
+Na pasta `frontend`:
+
+```powershell
+npm run lint
+npm run build
+```
+
+O frontend não possui atualmente um script `npm test` definido no `package.json`.
+
+### Machine Learning
+
+Na raiz do projeto, com o ambiente Python que contém as dependências de ML:
+
+```powershell
 py -m pytest ml/tests -v
 ```
 
+Consulte a documentação específica:
+
+- [Dataset](docs/ml-dataset.md)
+- [Modelo](docs/ml-modelo.md)
+- [Avaliação](docs/ml-avaliacao.md)
+
+## Machine Learning
+
+O módulo utiliza dados sintéticos para preparação, treinamento e avaliação experimental.
+
+Modelo registrado:
+
+- Algoritmo: HistGradientBoosting.
+- Versão: `demand-v1-fd6bc337`.
+- Produtos utilizados no dataset: 20.
+- Registros de demanda diária: 14.596.
+- Horizonte avaliado: 7 dias.
+
+No conjunto de teste, o modelo apresentou WAPE de 25,6%, comparado a 30,3% do baseline de média móvel de 28 dias.
+
+Esses resultados são experimentais e restritos aos dados sintéticos utilizados. Não comprovam desempenho equivalente em ambientes comerciais com vendas reais.
+
+## Documentação adicional
+
+| Documento                                                   | Descrição                              |
+| ----------------------------------------------------------- | -------------------------------------- |
+| [Instalação](docs/instalacao.md)                            | Configuração e execução local          |
+| [Arquitetura](docs/arquitetura.md)                          | Organização técnica do sistema         |
+| [Requisitos](docs/requisitos.md)                            | Requisitos funcionais e não funcionais |
+| [Permissões](docs/matriz-permissoes.md)                     | Matriz de acesso                       |
+| [Segurança](docs/seguranca-autenticacao.md)                 | Autenticação e segurança               |
+| [Integrações](docs/seguranca-integracoes.md)                | Segurança de integrações               |
+| [Avaliação de ML](docs/ml-avaliacao.md)                     | Resultados experimentais               |
+| [Qualidade acadêmica](docs/academico/qualidade-iso25010.md) | Avaliação de qualidade                 |
+
 ## Limitações conhecidas
 
-- O conjunto utilizado é sintético e não representa vendas reais.
-- Dias sem venda são preenchidos com demanda zero; rupturas de estoque podem fazer a demanda observada subestimar a demanda verdadeira.
-- Não são consideradas variáveis externas como preço, promoções, feriados ou clima.
-- A previsão é recursiva e a incerteza pode aumentar com o horizonte.
-- A previsão é uma estimativa para apoio à decisão, não uma garantia de venda ou disponibilidade de estoque.
+- O dataset de Machine Learning é sintético.
+- As previsões são indicativas e não executam operações automaticamente.
+- A interface de importação de arquivos ainda é demonstrativa.
+- A avaliação de desempenho em ambiente de produção não foi realizada nesta versão.
+- A aplicação utiliza SQLite para persistência local.
+
+## Projeto acadêmico
+
+AutoStock Intelligence — Sistema de gerenciamento inteligente de estoque.
+
+Repositório:
+
+https://github.com/IkaroGLT/AutoStock-Intelligence
